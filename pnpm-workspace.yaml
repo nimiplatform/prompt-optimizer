@@ -30,6 +30,7 @@ overrides:
   terser@^5.0.0: ^5.51.3
   undici@^6.0.0: ^6.29.1
   ws@^8.0.0: ^8.23.0
-  "@nimiplatform/sdk": file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.15.tgz
-  "@nimiplatform/kit": file:.nimi/local/packages/nimiplatform-kit-0.24.0-rc.24.tgz
-  "@nimiplatform/kit-protected-local-darwin-arm64": file:.nimi/local/packages/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.24.tgz
+  "@nimiplatform/sdk": file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-sdk-0.24.0-rc.19.tgz
+  "@nimiplatform/kit": file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-kit-0.24.0-rc.31.tgz
+  "@nimiplatform/kit-protected-local-darwin-arm64": file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.31.tgz
+  "@nimiplatform/app-tools": file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-app-tools-0.16.0-rc.36.tgz
