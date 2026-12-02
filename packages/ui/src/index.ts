@@ -1,3 +1,4 @@
+export { runtimeAvailableKey } from './composables/system/useRuntimeAvailability'
 /*
  * Prompt Optimizer - AI提示词优化工具
  * Copyright (C) 2025 linshenkx

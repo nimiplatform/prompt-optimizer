@@ -22,7 +22,7 @@
     <template #action>
       <NSpace justify="end">
         <NButton data-testid="image-reference-cancel" @click="close">{{ t('common.cancel') }}</NButton>
-        <NButton type="primary" :loading="busy" :disabled="!selection || preparing || busy" data-testid="image-reference-submit" @click="generate">
+        <NButton type="primary" :loading="busy" :disabled="!runtimeAvailable || !selection || preparing || busy" data-testid="image-reference-submit" @click="generate">
           {{ t('imageWorkspace.referenceImage.generate') }}
         </NButton>
       </NSpace>
@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import { computed, inject, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
 import { NAlert, NButton, NSpace, NText } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
@@ -45,6 +46,8 @@ import type { AppServices } from '../../types/services'
 import AdaptiveModal from '../common/AdaptiveModal.vue'
 import ReferenceModelSwitch from '../media/ReferenceModelSwitch.vue'
 import ReferenceImagePicker, { type ReferenceImageItem } from '../media/ReferenceImagePicker.vue'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const props = defineProps<{ kind: ReferenceActionKind; originalPrompt: string }>()
 const emit = defineEmits<{

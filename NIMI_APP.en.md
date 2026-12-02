@@ -5,7 +5,7 @@ Turn a rough idea into a prompt you can test again. Compare how different models
 ## Make your first comparison
 
 1. Open Prompt Optimizer from Nimi Home. On the web, sign in to Nimi, connect to your main computer, and approve the initial connection request in Home when prompted.
-2. Choose an available text model in the Nimi model settings. To generate images or videos, choose a model for that task as well. Model availability and charges depend on the services you have configured.
+2. Open Model Connections and choose a text model. If your primary computer has a local model ready, select **Use current local model**. To generate images or videos, choose a model for that task as well. Model availability and charges depend on the services you have configured.
 3. In the user prompt workspace, enter “Write a text inviting my neighbors to a book club this weekend.” Pick an optimization template, start the rewrite, and read the resulting draft.
 4. Test the original and revised prompts with the same model. Which invitation makes it easier to tell when to come, where to go, and how to reply? To compare models, open Arena, keep the prompt fixed, and choose a different available model in each column. Save a version you want to reuse to Favorites.
 
@@ -14,6 +14,8 @@ Turn a rough idea into a prompt you can test again. Compare how different models
 Describe the subject, scene, and action. Refine your prompt or use it to generate a result. The image workspace also accepts reference images. Supported inputs, aspect ratios, and video lengths depend on your chosen model. Media generation can take longer than a text rewrite.
 
 ## Drafts, history, and backups
+
+If your browser loses its connection, you can keep editing the draft on the open page. Reconnect before closing the page to save your edits or run a model.
 
 Nimi stores workspace records, history, favorites, and generated media on your main computer, in storage scoped to your account and app. The web app needs a connection to that computer to read them. A desktop development registration, an imported installation, and different app sources may each use a separate storage space. Before changing accounts, computers, or installation sources, select what to include in Data Management and download a backup. Download finished videos you want to keep separately.
 

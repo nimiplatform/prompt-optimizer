@@ -184,7 +184,7 @@
           <NButton
             type="primary"
             size="tiny"
-            :disabled="disableEvaluate"
+            :disabled="!runtimeAvailable || disableEvaluate"
             data-testid="evaluation-hover-re-evaluate"
             @click="handleEvaluateClick"
           >
@@ -211,7 +211,7 @@
             <NButton
               type="primary"
               size="small"
-              :disabled="disableEvaluate"
+              :disabled="!runtimeAvailable || disableEvaluate"
               data-testid="evaluation-hover-evaluate"
               @click="handleEvaluateClick"
             >
@@ -242,6 +242,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NButton, NCard, NDivider, NEmpty, NIcon, NList, NListItem, NProgress, NSpace, NSpin, NTag, NText } from 'naive-ui'
@@ -249,6 +250,8 @@ import type { EvaluationResponse, EvaluationType, PatchOperation } from '@prompt
 import { Lightbulb as Bulb, Wrench as Tool } from '@lucide/vue'
 import InlineDiff from './InlineDiff.vue'
 import FeedbackEditor from './FeedbackEditor.vue'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const props = defineProps<{
   result: EvaluationResponse | null

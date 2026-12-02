@@ -86,7 +86,7 @@
                             <template #actions><NButton
                                 type="primary"
                                 :loading="displayAdapter.displayedIsOptimizing.value"
-                                :disabled="displayAdapter.displayedIsOptimizing.value || !selectedMessageId"
+                                :disabled="!runtimeAvailable || displayAdapter.displayedIsOptimizing.value || !selectedMessageId"
                                 @click="handleOptimizeClick"
                                 data-testid="pro-multi-optimize-button"
                                 :aria-label="isCompact ? t('promptOptimizer.optimize') : undefined"
@@ -435,6 +435,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import OptimizationControls from '../OptimizationControls.vue'
 import CompareRoleSummary from '../evaluation/CompareRoleSummary.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
@@ -545,6 +546,8 @@ import type { TestAreaPanelInstance } from "../types/test-area";
 import type { IteratePayload, SaveFavoritePayload } from "../../types/workspace";
 import type { VariableManagerHooks } from '../../composables/prompt/useVariableManager'
 import type { AppServices } from '../../types/services'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 interface Props {
     // 核心状态

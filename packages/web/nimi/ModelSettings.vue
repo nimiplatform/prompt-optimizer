@@ -2,6 +2,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { NButton, NInput, NModal, NSelect } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
+import { modelConfigCapabilityPosture, runModelConfigCurrentMachineLocalAction } from '@nimiplatform/kit/features/model-config/headless'
 import { DocHelpButton, FunctionModelManagerUI } from '@prompt-optimizer/ui'
 import type { NimiAppScope } from '@nimiplatform/kit/core/app-session'
 import type { NimiAIConfigSnapshot, NimiPortableAppAIConfigIntent } from '@nimiplatform/kit/core/sdk-contract'
@@ -28,6 +29,7 @@ const snapshot = shallowRef<NimiAIConfigSnapshot>()
 const records = computed(() => (snapshot.value?.records ?? []).map(r => ({
   label: r.name + (r.isDefault ? copy(' (default)', '（默认）') : ''), value: r.configRef,
 })))
+watch([active, selected], () => { localNotice.value = '' })
 const error = ref('')
 const pending = ref(false)
 const loading = ref(false)
@@ -56,16 +58,32 @@ const currentSelection = computed(() => snapshot.value?.effectiveSelections.find
 const currentIntent = computed(() => snapshot.value?.config?.capabilities.find(s => s.capabilityContract === capability.value))
 const selectionLabel = computed(() => {
   const s = currentSelection.value
-  if (!s) return copy('Unconfigured', '未配置')
+  const posture = modelConfigCapabilityPosture(currentIntent.value, s ?? null)
+  if (posture === 'not-configured') return copy('Unconfigured', '未配置')
+  if (!s) return copy('Configured · unavailable', '已配置，暂不可用')
   const resource = s.resource
   const label = resource?.oneofKind === 'local' ? resource.local.label
     : resource?.oneofKind === 'cloud' ? resource.cloud.target.label
     : resource?.oneofKind === 'external' ? resource.external.target.displayName : ''
-  const state = {
-    ready: copy('Ready', '已就绪'), missing: copy('Missing', '缺少模型'),
-    blocked: copy('Blocked', '受阻'), unavailable: copy('Unavailable', '不可用'),
-  }[s.state]
-  return [label, state, ...s.reasons].filter(Boolean).join(' · ')
+  let state: string
+  switch (posture) {
+    case 'local-configured':
+    case 'cloud-configured':
+    case 'external-configured':
+      state = copy('Ready', '已就绪')
+      break
+    case 'local-selection-missing':
+    case 'cloud-selection-missing':
+    case 'external-selection-missing':
+      state = copy('Select an available model', '请选择可用模型')
+      break
+    case 'local-feature-mismatch':
+      state = copy('Model lacks required features', '模型缺少所需能力')
+      break
+    default:
+      state = copy('Configured · not ready', '已配置，暂未就绪')
+  }
+  return [label, state].filter(Boolean).join(' · ')
 })
 async function save(intent?: NimiPortableAppAIConfigIntent) {
   const scope = props.scope
@@ -95,6 +113,40 @@ async function save(intent?: NimiPortableAppAIConfigIntent) {
   } catch (cause) { if (!scope.signal.aborted) error.value = String(cause) }
   finally { pending.value = false }
 }
+const localNotice = ref('')
+async function applyCurrentLocal() {
+  const scope = props.scope
+  const owner = snapshot.value
+  if (!scope || !owner || pending.value) return
+  const configRef = owner.record?.configRef
+  pending.value = true
+  error.value = localNotice.value = ''
+  try {
+    const result = await runModelConfigCurrentMachineLocalAction({
+      capabilityContracts: [capability.value],
+      capabilities: owner.config?.capabilities ?? [],
+      revision: owner.revision,
+      listOptions: query => scope.client.aiConfig.listOptions(query),
+      onOverwrite: input => scope.client.aiConfig.overwrite({
+        ...input, ...(configRef ? { record: { action: 'save', configRef } } : {}),
+      }),
+      isCurrent: () => !scope.signal.aborted && props.scope === scope && snapshot.value === owner,
+    })
+    if (scope.signal.aborted) return
+    if (result.outcome === 'committed') {
+      emit('saved')
+      localNotice.value = copy('Local selection saved.', '已保存本机模型选择。')
+    } else if (result.outcome === 'no-selection') {
+      localNotice.value = copy('Choose a local model for this task in Nimi Home first.', '先在 Nimi Home 为此任务选择本机模型。')
+    } else if (result.outcome === 'no-change') {
+      localNotice.value = copy('Already using the current local selection.', '已使用当前本机模型。')
+    } else {
+      error.value = copy('Configuration changed. Review the latest selection and try again.', '配置已变更，请核对最新选择后重试。')
+    }
+    revision.value++
+  } catch (cause) { if (!scope.signal.aborted) error.value = String(cause) }
+  finally { pending.value = false }
+}
 async function openHome() {
   try { await props.openHomeModels?.() } catch (cause) { error.value = String(cause) }
 }
@@ -110,7 +162,7 @@ async function openHome() {
       <FunctionModelManagerUI v-if="active === 'function'" />
       <template v-else-if="scope">
         <label>{{ copy('Configuration', '模型配置') }}
-          <NSelect :value="selected || snapshot?.record?.configRef" :options="records" filterable
+          <NSelect :placeholder="copy('Choose a configuration', '选择模型配置')" :value="selected || snapshot?.record?.configRef" :options="records" filterable
             :aria-label="copy('Configuration', '模型配置')" :disabled="pending || loading" :loading="loading"
             @update:value="value => { error = ''; selected = value }" />
         </label>
@@ -122,6 +174,8 @@ async function openHome() {
         </form>
         <template v-if="snapshot">
           <p>{{ copy('Current selection', '当前选择') }} · {{ selectionLabel }}</p>
+          <NButton :disabled="pending || loading" @click="applyCurrentLocal">{{ copy('Use current local model', '应用当前本机模型') }}</NButton>
+          <p v-if="localNotice" role="status">{{ localNotice }}</p>
           <RoutePicker :key="(snapshot.record?.configRef || '') + capability + snapshot.revision" :scope="scope" :capability="capability"
             :intent="currentIntent" :disabled="pending" @save="save" />
         </template>

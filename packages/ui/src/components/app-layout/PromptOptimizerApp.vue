@@ -2250,7 +2250,7 @@ const prepareForUpdate = createAppUpdatePreparation({
   subscribeToChanges: sessionManager.subscribeToSessionChanges,
   flush: sessionManager.saveAllSessions,
 });
-defineExpose({ prepareForUpdate, saveDrafts: sessionManager.saveAllSessions });
+defineExpose({ openModelManager, prepareForUpdate, saveDrafts: sessionManager.saveAllSessions });
 
 // ⚠️ 具名函数：pagehide 事件处理器（Codex 建议）
 const handlePagehide = () => {

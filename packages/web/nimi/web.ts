@@ -1,6 +1,14 @@
 import { createWebNimiAppSession, type NimiRemoteAppConfig } from '@nimiplatform/kit/auth/app/web'
-import { mountOptimizer } from './mount'
 
 declare const __NIMI_APP_WEB_CONFIG__: NimiRemoteAppConfig
-const dispose = mountOptimizer(createWebNimiAppSession(__NIMI_APP_WEB_CONFIG__))
-if (import.meta.hot) import.meta.hot.dispose(dispose)
+
+const session = createWebNimiAppSession(__NIMI_APP_WEB_CONFIG__)
+let dispose = () => session.dispose()
+let active = true
+
+// The SDK must consume the original callback URL before Vue installs hash history.
+void session.start().then(async () => {
+  const { mountOptimizer } = await import('./mount')
+  if (active) dispose = mountOptimizer(session)
+})
+if (import.meta.hot) import.meta.hot.dispose(() => { active = false; dispose() })

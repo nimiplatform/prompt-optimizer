@@ -169,7 +169,7 @@
                       size="medium"
                       data-testid="image-multiimage-analyze-button"
                       :loading="isAnalyzing"
-                      :disabled="isAnalyzing || optimizing || isIterating || !originalPrompt.trim()"
+                      :disabled="!runtimeAvailable || isAnalyzing || optimizing || isIterating || !originalPrompt.trim()"
                       @click="handleAnalyzePrompt"
                     >
                       {{ isAnalyzing ? t('promptOptimizer.analyzing') : t('promptOptimizer.analyze') }}
@@ -190,7 +190,7 @@
                       size="medium"
                       data-testid="image-multiimage-optimize"
                       :aria-label="isCompact ? t('common.optimize') : undefined"
-                      :disabled="isAnalyzing || isIterating || !canOptimize"
+                      :disabled="!runtimeAvailable || isAnalyzing || isIterating || !canOptimize"
                       @click="optimizePrompt"
                     >
                       {{ t('common.optimize') }}
@@ -505,6 +505,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import OptimizationControls from '../OptimizationControls.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import TestVariantConfig from '../TestVariantConfig.vue'
@@ -591,6 +592,8 @@ import ImageTokenUsage from './ImageTokenUsage.vue'
 import SaveTestResultExampleButton from '../SaveTestResultExampleButton.vue'
 import SaveTestResultExamplesBatchButton from '../SaveTestResultExamplesBatchButton.vue'
 import { EvaluationPanel } from '../evaluation'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const { t } = useI18n()
 const toast = useToast()

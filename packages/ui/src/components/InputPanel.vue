@@ -146,7 +146,7 @@
                         :data-testid="`${testIdPrefix}-analyze-button`"
                         @click="$emit('analyze')"
                         :loading="analyzeLoading"
-                        :disabled="analyzeLoading || loading || disabled || !modelValue.trim()"
+                        :disabled="!runtimeAvailable || analyzeLoading || loading || disabled || !modelValue.trim()"
                     >
                         {{ analyzeLoading ? $t('promptOptimizer.analyzing') : $t('promptOptimizer.analyze') }}
                     </NButton>
@@ -159,7 +159,7 @@
                         :aria-busy="compact ? loading : undefined"
                         @click="$emit('submit')"
                         :loading="loading"
-                        :disabled="analyzeLoading || loading || disabled || !modelValue.trim()"
+                        :disabled="!runtimeAvailable || analyzeLoading || loading || disabled || !modelValue.trim()"
                     >
                         {{ compact ? (compactButtonText || buttonText) : loading ? loadingText : buttonText }}
                     </NButton>
@@ -182,6 +182,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../composables/system/useRuntimeAvailability'
 import OptimizationControls from './OptimizationControls.vue'
 import { CircleHelp as UiCircleHelp, MessageSquareText as UiMessageSquareText, Eye as UiEye, Maximize2 as UiMaximize2 } from '@lucide/vue'
 import { computed } from 'vue'
@@ -200,6 +201,8 @@ import {
 import { useFullscreen } from '../composables/ui/useFullscreen';
 import FullscreenDialog from "./FullscreenDialog.vue";
 import { VariableAwareInput } from "./variable-extraction";
+
+const runtimeAvailable = useRuntimeAvailability()
 
 /**
  * 输入面板组件

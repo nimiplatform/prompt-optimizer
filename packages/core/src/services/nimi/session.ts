@@ -30,7 +30,7 @@ export function requireNimiScope(): NimiAppScope {
   return scope
 }
 
-export async function refreshPromptOptimizerNimiModels(): Promise<void> {
+export async function refreshPromptOptimizerNimiModels(): Promise<readonly NimiAIConfigSnapshot[] | undefined> {
   const scope = requireNimiScope()
   const sequence = ++refreshSequence
   const snapshot = await scope.client.aiConfig.get({ includeRecords: true })
@@ -38,7 +38,9 @@ export async function refreshPromptOptimizerNimiModels(): Promise<void> {
   const snapshots = await Promise.all((snapshot.records ?? []).map(record =>
     record.configRef === snapshot.record?.configRef ? snapshot : scope.client.aiConfig.get({ configRef: record.configRef })))
   scope.signal.throwIfAborted()
-  if (sequence === refreshSequence) catalog = { scope, snapshots }
+  if (sequence !== refreshSequence) return
+  catalog = { scope, snapshots }
+  return snapshots
 }
 
 export function nimiConfigurations(capability: string) {

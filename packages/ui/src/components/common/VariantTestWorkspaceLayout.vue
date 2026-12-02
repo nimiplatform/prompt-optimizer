@@ -7,7 +7,7 @@
     <template #results><slot name="results" /></template>
     <template #config-actions>
       <div class="test-run-controls">
-        <NButton type="primary" :loading="running" :disabled="running" data-testid="mobile-config-run-all" @click="$emit('run-all')">
+        <NButton type="primary" :loading="running" :disabled="!runtimeAvailable || running" data-testid="mobile-config-run-all" @click="$emit('run-all')">
           {{ t('test.layout.runAll') }}
         </NButton>
       </div>
@@ -16,11 +16,14 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import { computed, ref } from 'vue'
 import { NButton } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import TestWorkspaceLayout from './TestWorkspaceLayout.vue'
 import type { WorkspaceScrollHandle } from '../../types/workspacePresentation'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const props = defineProps<{
   compact: boolean

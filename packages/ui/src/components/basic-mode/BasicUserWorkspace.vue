@@ -328,7 +328,7 @@
                                                     size="small"
                                                     circle
                                                     :loading="variantRunning[id]"
-                                                    :disabled="isAnyVariantRunning && !variantRunning[id]"
+                                                    :disabled="!runtimeAvailable || isAnyVariantRunning && !variantRunning[id]"
                                                     @click="() => runVariant(id)"
                                                     :data-testid="getVariantRunTestId(id)"
                                                     :aria-label="t('test.layout.runThisColumn')"
@@ -350,7 +350,7 @@
                     </template>
                     <template #config-actions>
                         <div class="test-run-controls">
-                            <NButton type="primary" :loading="isAnyVariantRunning" :disabled="isAnyVariantRunning"
+                            <NButton type="primary" :loading="isAnyVariantRunning" :disabled="!runtimeAvailable || isAnyVariantRunning"
                                 data-testid="basic-user-test-run-all" @click="runAllVariants">
                                 {{ t('test.layout.runAll') }}
                             </NButton>
@@ -490,6 +490,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import { getTextModelSelectionConfigId } from '../../utils/text-model-selection'
 import { ChevronDown as UiChevronDown, ChevronUp as UiChevronUp, Play as UiPlay } from '@lucide/vue'
@@ -580,6 +581,8 @@ import type { IteratePayload } from '../../types/workspace'
 import { applyPatchOperationsToText, type PatchOperation, type Template } from '@prompt-optimizer/core'
 import type { PersistedCompareSnapshotRoles } from '../../types/evaluation'
 import { useWorkspaceTestBatch } from '../../composables/workspaces/useWorkspaceTestBatch'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const { t } = useI18n()
 const toast = useToast()

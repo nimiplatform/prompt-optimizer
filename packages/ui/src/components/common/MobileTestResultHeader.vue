@@ -8,7 +8,7 @@
         <span class="mobile-result-excerpt">{{ variant.promptContent?.replace(/\s+/g, ' ') || t('workspace.emptyPromptReference') }}</span>
       </button>
       <NButton quaternary circle size="small" :loading="variant.running"
-        :disabled="variant.disabled || (busy && !variant.running)"
+        :disabled="!runtimeAvailable || variant.disabled || (busy && !variant.running)"
         :aria-label="t('workspace.runGroup', { group: variant.id.toUpperCase() })"
         :data-testid="`mobile-result-run-${variant.id}`" @click="$emit('run')">
         <template #icon>
@@ -22,11 +22,14 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import { Play as UiPlay } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { NButton } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import TestSourcePreview from './TestSourcePreview.vue'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const props = defineProps<{
   variant: { id: string; sourceLabel: string; running: boolean; disabled?: boolean; promptContent?: string; hasPromptSnapshot?: boolean }

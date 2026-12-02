@@ -105,6 +105,6 @@ function save() {
     <small v-if="sources?.truncated || targets?.truncated">{{ copy('Type a name to narrow the results.', '输入名称以筛选更多结果。') }}</small>
   </template>
   <p v-if="error" role="alert">{{ error }} <NButton size="small" @click="retry++">{{ t('common.retry') }}</NButton></p>
-  <NButton type="primary" :disabled="disabled || (route !== 'local' && target === null)" @click="save">{{ copy('Save selection', '保存选择') }}</NButton>
+  <NButton type="primary" :disabled="disabled || (route === 'local' ? sources?.kind !== 'local-loadouts' || !sources.options.length : target === null)" @click="save">{{ copy('Save selection', '保存选择') }}</NButton>
 </template>
 <style scoped>label { display: grid; gap: .5rem; }</style>

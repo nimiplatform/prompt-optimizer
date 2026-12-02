@@ -46,7 +46,7 @@
                     @update:model-value="c.paramOverrides = $event" />
                 </template>
               </TextModelSelector>
-              <NButton class="column-run" size="small" secondary :disabled="!canRun(c)" :loading="session.busy(c.id)" :aria-label="t('test.layout.runThisColumn')" :title="t('test.layout.runThisColumn')" :data-testid="'arena-run-' + c.id" @click="perform(() => session.run(c.id))"><template v-if="!compactColumns" #icon><Play :size="13" /></template>{{ t('test.title') }}</NButton>
+              <NButton class="column-run" size="small" secondary :disabled="!runtimeAvailable || !canRun(c)" :loading="session.busy(c.id)" :aria-label="t('test.layout.runThisColumn')" :title="t('test.layout.runThisColumn')" :data-testid="'arena-run-' + c.id" @click="perform(() => session.run(c.id))"><template v-if="!compactColumns" #icon><Play :size="13" /></template>{{ t('test.title') }}</NButton>
               <NButton class="column-delete" size="small" quaternary circle :disabled="session.state.contestants.length <= 1 || session.busy(c.id)" :aria-label="t('arena.deleteColumn')" :title="t('arena.deleteColumn')" :data-testid="'arena-delete-' + c.id" @click="removeColumn(c.id)"><template #icon><Trash2 :size="16" /></template></NButton>
             </div>
             <NText v-if="c.modelId && !models.compatible(c)" class="model-warning" type="warning">{{ t('arena.incompatible') }}</NText>
@@ -68,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import { computed, inject, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
@@ -90,6 +91,8 @@ import PromptGardenInspirationPopover from '../common/PromptGardenInspirationPop
 import PromptGardenImportDialog from '../common/PromptGardenImportDialog.vue'
 import type { PromptGardenImportRequest } from '../../utils/prompt-garden-import'
 import { useToast } from '../../composables/ui/useToast'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const session = useArenaSession()
 const models = useArenaModels()

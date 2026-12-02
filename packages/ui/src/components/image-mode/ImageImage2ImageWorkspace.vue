@@ -254,7 +254,7 @@
                                     data-testid="image-image2image-analyze-button"
                                     :loading="isAnalyzing"
                                     @click="handleAnalyzePrompt"
-                                    :disabled="
+                                    :disabled="!runtimeAvailable ||
                                         isAnalyzing ||
                                         isOptimizing ||
                                         !originalPrompt.trim()
@@ -273,7 +273,7 @@
                                     :aria-label="isCompact ? t('promptOptimizer.optimize') : undefined"
                                     :loading="isOptimizing"
                                     @click="handleOptimizePrompt"
-                                    :disabled="
+                                    :disabled="!runtimeAvailable ||
                                         isAnalyzing ||
                                         isOptimizing ||
                                         !originalPrompt.trim() ||
@@ -613,6 +613,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import OptimizationControls from '../OptimizationControls.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import TestVariantConfig from '../TestVariantConfig.vue'
@@ -721,6 +722,8 @@ import {
     type Template,
 } from '@prompt-optimizer/core'
 import { v4 as uuidv4 } from 'uuid'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 // 国际化
 const { t } = useI18n();

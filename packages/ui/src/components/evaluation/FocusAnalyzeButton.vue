@@ -12,7 +12,7 @@
           <ThemedTooltip v-if="isToolbarVariant" :label="mainTooltip" :disabled="!!disabledTooltip">
             <NButton
               v-bind="buttonPropsMerged"
-              :disabled="isDisabled"
+              :disabled="!runtimeAvailable || isDisabled"
               :loading="loading"
               class="focus-analyze-main focus-analyze-main--toolbar"
               :aria-label="label"
@@ -29,7 +29,7 @@
           <NButton
             v-else
             v-bind="buttonPropsMerged"
-            :disabled="isDisabled"
+            :disabled="!runtimeAvailable || isDisabled"
             :loading="loading"
             class="focus-analyze-main"
             :aria-label="label"
@@ -126,6 +126,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -145,6 +146,8 @@ import FeedbackEditor from './FeedbackEditor.vue'
 import AnalyzeActionIcon from './AnalyzeActionIcon.vue'
 import ThemedTooltip from '../common/ThemedTooltip.vue'
 import { useTooltipTheme } from '../../composables/ui/useTooltipTheme'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const props = withDefaults(
   defineProps<{

@@ -3,7 +3,7 @@
     :running="session.submitting || session.activeRuns.some(run => run.status === 'queued' || run.status === 'running')"
     data-testid="video-test" @scroll="emit('scroll', $event)">
     <template v-if="!extension" #config-actions>
-      <NButton type="primary" size="small" :disabled="allDisabled" :loading="session.submitting"
+      <NButton type="primary" size="small" :disabled="!runtimeAvailable || allDisabled" :loading="session.submitting"
         data-testid="video-run-all" @click="confirmRuns(visibleIds)">{{ t('video.generateAll') }}</NButton>
     </template>
     <template #input>
@@ -45,7 +45,7 @@
               <NButton v-else text class="folded-source" :aria-label="id.toUpperCase() + ' · ' + t('workspace.viewPrompt')" @click="previewSource(id)">
                 {{ id.toUpperCase() }} · {{ sourceLabel(state.columns[id].source) }}
               </NButton>
-              <NButton size="small" secondary :loading="isRunning(id)" :disabled="disabled(id)"
+              <NButton size="small" secondary :loading="isRunning(id)" :disabled="!runtimeAvailable || disabled(id)"
                 :data-testid="(compact ? 'mobile-result-run-' : 'video-run-') + id"
                 :aria-label="id.toUpperCase() + ' · ' + t('video.generate')" @click="confirmRuns([id])">{{ t('video.generate') }}</NButton>
               <div class="column-picker">
@@ -78,6 +78,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import { computed, h, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useElementSize, useTimestamp } from '@vueuse/core'
@@ -107,6 +108,8 @@ import VideoParamControl from './VideoParamControl.vue'
 import { useVideoSettings } from './useVideoSettings'
 import { useTemporaryVariables } from '../../composables/variable/useTemporaryVariables'
 import type { VariableManagerHooks } from '../../composables/prompt/useVariableManager'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const props = defineProps<{ compact: boolean; inputPending: boolean; editSource: (view: 'original' | 'workspace') => Promise<void> }>()
 const emit = defineEmits<{ scroll: [event: Event]; 'reference-limit': [count: number] }>()

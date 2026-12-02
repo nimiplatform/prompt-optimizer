@@ -406,7 +406,7 @@
                 <span class="evaluation-panel-action-trigger">
                   <NButton
                     type="primary"
-                    :disabled="isActionDisabled"
+                    :disabled="!runtimeAvailable || isActionDisabled"
                     :loading="isEvaluating"
                     data-testid="evaluation-panel-re-evaluate"
                     @click="handleReEvaluateClick"
@@ -428,6 +428,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import { computed, ref, watch } from 'vue'
 import OutputSourceView from '../OutputSourceView.vue'
 import { getOutputDocument, type OutputRecord } from '../../utils/output-document'
@@ -461,6 +462,8 @@ import InlineDiff from './InlineDiff.vue'
 import FeedbackEditor from './FeedbackEditor.vue'
 import CompareHelpButton from './CompareHelpButton.vue'
 import { useTooltipTheme } from '../../composables/ui/useTooltipTheme'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 type CompareDecisionSummary = {
   recommendation: 'continue' | 'stop' | 'review'

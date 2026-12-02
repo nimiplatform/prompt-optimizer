@@ -11,7 +11,7 @@
       />
       <span v-if="!hideRun" class="test-variant-config__run-trigger" :title="runTooltip || t('test.layout.runThisColumn')">
         <NButton secondary circle size="small" class="test-variant-config__run"
-          :loading="running" :disabled="runDisabled ?? (disabled && !running)" :data-testid="runTestId"
+          :loading="running" :disabled="!runtimeAvailable || (runDisabled ?? (disabled && !running))" :data-testid="runTestId"
           :aria-label="`${label} ${t('test.layout.runThisColumn')}`"
           @click="emit('run')"><template #icon><Play /></template></NButton>
       </span>
@@ -29,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../composables/system/useRuntimeAvailability'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, useThemeVars } from 'naive-ui'
@@ -37,6 +38,8 @@ import type { ModelSelectOption } from '../types/select-options'
 import type { TestPanelVersionOption } from '../utils/testPanelVersion'
 import TextModelSelector from './TextModelSelector.vue'
 import TestPanelVersionSelect from './TestPanelVersionSelect.vue'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const props = defineProps<{
   label: string

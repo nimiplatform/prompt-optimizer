@@ -20,7 +20,7 @@
                     size="small"
                     quaternary
                     :loading="props.isGenerating"
-                    :disabled="
+                    :disabled="!runtimeAvailable ||
                         props.disabled ||
                         props.isGenerating ||
                         displayVariables.length === 0
@@ -268,6 +268,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import AdaptiveModal from '../common/AdaptiveModal.vue'
 import { computed, ref, watch } from 'vue'
 
@@ -291,6 +292,8 @@ import { Maximize2 as ArrowsMaximize, EllipsisVertical as DotsVertical } from '@
 
 import FullscreenDialog from '../FullscreenDialog.vue'
 import type { TestVariableManager } from '../../composables/variable/useTestVariableManager'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 interface Props {
     manager: TestVariableManager

@@ -95,17 +95,28 @@ metadata:
             lines.
           zh: 细密弧线上排列的 Prompt Optimizer 名称与紫色标志。
       hero_banner:
-        default: assets/storefront/hero-zh.webp
-        locales:
-          en: assets/storefront/hero-en.webp
+        default: assets/storefront/hero.webp
         focal_point:
-          x: 0.55
-          y: 0.53
+          x: 0.78
+          y: 0.49
         alt:
-          zh: 一句关于雨夜的简短描述，经手稿批注细化成带灯光和场景的画面提示词。
-          en: A short rainy street prompt and a revision that specifies the light and the
-            scene.
+          zh: 深紫色卡片上，细弧线汇入发光的提示词优化器标志。
+          en: Fine lines converge on the glowing Prompt Optimizer emblem on a stack of violet cards.
       showcase:
+        - id: web-comparison
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          default: assets/storefront/web-comparison.webp
+          title:
+            en: Compare two invitations in your browser
+            zh: 在网页里对照两份邀请
+          caption:
+            en: A fictional bird walk puts two drafts to the test. Compare what each invitation says about the meeting place, binoculars and rain.
+            zh: 用一场虚构的观鸟活动测试原稿和改稿，比较两份邀请如何交代地点、装备和雨天安排。
+          alt:
+            en: The web workspace shows a bird-walk brief and its rewrite beside two generated invitations, each giving a meeting point and a rain plan.
+            zh: 网页工作区左侧是观鸟活动的原始提示和改写，右侧并列展示两份含集合地点及雨天安排的邀请。
         - id: workspace
           kind: poster
           target_carrier: desktop

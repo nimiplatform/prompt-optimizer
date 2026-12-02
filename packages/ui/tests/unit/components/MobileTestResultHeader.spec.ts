@@ -1,3 +1,5 @@
+import { ref, nextTick } from 'vue'
+import { runtimeAvailableKey } from '../../../src/composables/system/useRuntimeAvailability'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import MobileTestResultHeader from '../../../src/components/common/MobileTestResultHeader.vue'
@@ -26,6 +28,23 @@ describe('mobile comparison result header', () => {
       expect(preview.props('show')).toBe(false)
       await wrapper.get('[data-testid="mobile-result-run-b"]').trigger('click')
       expect(wrapper.emitted('run')).toHaveLength(1)
+    } finally { wrapper.unmount() }
+  })
+
+  it('keeps a captured prompt readable while the Runtime connection is down', async () => {
+    const connected = ref(false)
+    const wrapper = mount(MobileTestResultHeader, {
+      ...options,
+      global: { ...options.global, provide: { [runtimeAvailableKey]: connected } },
+    })
+    try {
+      const action = wrapper.get('[data-testid="mobile-result-run-b"]')
+      expect(action.attributes('disabled')).toBeDefined()
+      await wrapper.get('.mobile-result-prompt').trigger('click')
+      expect(wrapper.getComponent(TestSourcePreview).props('content')).toBe(variant.promptContent)
+      connected.value = true
+      await nextTick()
+      expect(action.attributes('disabled')).toBeUndefined()
     } finally { wrapper.unmount() }
   })
 

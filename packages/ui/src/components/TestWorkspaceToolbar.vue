@@ -12,7 +12,7 @@
       </div></slot>
       <div v-if="!compact && $slots.comparison" class="test-comparison-entry"><slot name="comparison" /></div>
       <div v-if="!compact" class="test-global-actions">
-        <NButton type="primary" size="small" :loading="running" :disabled="running || runDisabled"
+        <NButton type="primary" size="small" :loading="running" :disabled="!runtimeAvailable || running || runDisabled"
           :data-testid="runTestId" @click="emit('run')">{{ runText || t('test.layout.runAll') }}</NButton>
         <slot name="actions" />
         <slot name="evaluation" />
@@ -27,10 +27,13 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../composables/system/useRuntimeAvailability'
 import { useI18n } from 'vue-i18n'
 import { NButton, NCard, NRadioButton, NRadioGroup, NText } from 'naive-ui'
 import DocHelpButton from './common/DocHelpButton.vue'
 import type { DocHelpTopic } from '../docs/site-docs'
+
+const runtimeAvailable = useRuntimeAvailability()
 withDefaults(defineProps<{
   count?: number
   running?: boolean

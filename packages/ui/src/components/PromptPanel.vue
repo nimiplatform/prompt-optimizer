@@ -178,7 +178,7 @@
                         v-if="optimizedPrompt || (mobileLayout && isIterating)"
                         key="iterate-action"
                         @click="handleIterate"
-                        :disabled="isIterating || (mobileLayout && isOptimizing)"
+                        :disabled="!runtimeAvailable || isIterating || (mobileLayout && isOptimizing)"
                         :loading="isIterating"
                         type="primary"
                         size="small"
@@ -287,7 +287,7 @@
             </NButton>
             <NButton
                 @click="submitIterate"
-                :disabled="!iterateInput.trim() || isIterating"
+                :disabled="!runtimeAvailable || !iterateInput.trim() || isIterating"
                 :loading="isIterating"
                 type="primary"
                 size="medium"
@@ -304,6 +304,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../composables/system/useRuntimeAvailability'
 import { Eye as UiEye, Check as UiCheck, RefreshCw as UiRefreshCw } from '@lucide/vue'
 import OutputPlainText from './OutputPlainText.vue'
 import { ref, computed, nextTick, watch, type PropType } from "vue";
@@ -319,6 +320,8 @@ import OutputDisplay from "./OutputDisplay.vue";
 import type { OutputRecord } from "../utils/output-document";
 import ThemedTooltip from './common/ThemedTooltip.vue';
 import { AnalyzeActionIcon, EvaluationScoreBadge, FocusAnalyzeButton } from "./evaluation";
+
+const runtimeAvailable = useRuntimeAvailability()
 import type {
     EvaluationContentBlock,
     EvaluationTarget,

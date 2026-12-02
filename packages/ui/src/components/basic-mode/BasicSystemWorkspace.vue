@@ -351,7 +351,7 @@
                     </template>
                     <template #config-actions>
                         <div class="test-run-controls">
-                            <NButton type="primary" :loading="isAnyVariantRunning" :disabled="isAnyVariantRunning"
+                            <NButton type="primary" :loading="isAnyVariantRunning" :disabled="!runtimeAvailable || isAnyVariantRunning"
                                 data-testid="basic-system-test-run-all" @click="runAllVariants">
                                 {{ t('test.layout.runAll') }}
                             </NButton>
@@ -492,6 +492,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import CompareRoleSummary from '../evaluation/CompareRoleSummary.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import TestVariantConfig from '../TestVariantConfig.vue'
@@ -582,6 +583,8 @@ import {
 } from '@prompt-optimizer/core'
 import type { PersistedCompareSnapshotRoles } from '../../types/evaluation'
 import { useWorkspaceTestBatch } from '../../composables/workspaces/useWorkspaceTestBatch'
+
+const runtimeAvailable = useRuntimeAvailability()
 
 const { t } = useI18n()
 const toast = useToast()
