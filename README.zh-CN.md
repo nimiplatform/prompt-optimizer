@@ -1,6 +1,6 @@
 # Prompt Optimizer (提示词优化器) 🚀
 
-此 Nimi 分支基于 [linshenkx/prompt-optimizer](https://github.com/linshenkx/prompt-optimizer/tree/7cca05a8f90ebc4be9bba4c06cf6133bbbc8ca7a) 的 `7cca05a`（2.17.3）。此版本的使用方式见 [Nimi 版介绍](NIMI_APP.zh.md)。下文保留上游项目的安装和部署说明。
+此 Nimi 分支基于 [linshenkx/prompt-optimizer](https://github.com/linshenkx/prompt-optimizer/tree/36879f09fa63af8b9df52d02a10ba125bcd919e4) 的 `36879f0`（2.18.0）。此版本的使用方式见 [Nimi 版介绍](NIMI_APP.zh.md)。下文保留上游项目的安装和部署说明。
 
 ### 开发 Nimi 版
 

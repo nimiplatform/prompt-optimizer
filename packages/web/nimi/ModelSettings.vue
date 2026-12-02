@@ -2,7 +2,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { NButton, NInput, NModal, NSelect } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
-import { FunctionModelManagerUI } from '@prompt-optimizer/ui'
+import { DocHelpButton, FunctionModelManagerUI } from '@prompt-optimizer/ui'
 import type { NimiAppScope } from '@nimiplatform/kit/core/app-session'
 import type { NimiAIConfigSnapshot, NimiPortableAppAIConfigIntent } from '@nimiplatform/kit/core/sdk-contract'
 import RoutePicker from './RoutePicker.vue'
@@ -102,6 +102,7 @@ async function openHome() {
 <template>
   <NModal :show="true" preset="card" :title="copy('Nimi model settings', 'Nimi 模型配置')" class="nimi-model-settings"
     :mask-closable="!pending" :closable="!pending" @update:show="v => { if (!v) emit('close') }">
+    <template #header-extra><DocHelpButton topic="models" test-id="model-manager-help-button" /></template>
     <div class="settings-body">
       <label>{{ copy('Task', '任务') }}
         <NSelect v-model:value="active" :options="titles" :disabled="pending" :aria-label="copy('Task', '任务')" />

@@ -1,7 +1,7 @@
 app_id: io.github.nimiplatform.prompt-optimizer
 public_slug: prompt-optimizer
 display_name: Prompt Optimizer
-version: 2.17.3
+version: 2.18.0
 profile: standalone
 manifest_role: submitted-input
 desktop:
@@ -31,7 +31,7 @@ metadata:
   summary: Write, refine and compare prompts, then test them with text, image and
     video models.
   icon: packages/desktop/icons/512x512.png
-  release_notes: releases/v2.17.3.nimi.md
+  release_notes: releases/v2.18.0.nimi.md
   author: linshenkx and Prompt Optimizer contributors, with Nimi adaptation by
     Nimi contributors
   homepage_url: https://github.com/nimiplatform/prompt-optimizer

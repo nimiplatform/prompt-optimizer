@@ -12,7 +12,7 @@ const messages = {
     "search": "搜索",
     "settings": "设置",
     "language": "语言",
-    "templates": "功能提示词",
+    "templates": "优化模板",
     "history": "历史记录",
     "close": "关闭",
     "test": "测试",
@@ -28,7 +28,7 @@ const messages = {
     "noDescription": "暂无描述",
     "builtin": "内置",
     "custom": "自定义",
-    "currentTemplate": "当前提示词",
+    "currentTemplate": "当前模板",
     "use": "使用",
     "expand": "展开",
     "collapse": "收起",
@@ -159,7 +159,7 @@ const messages = {
     "promptOptimizer": "提示词优化器",
     "modelManager": "模型连接",
     "history": "历史记录",
-    "templates": "功能提示词",
+    "templates": "优化模板",
     "dataManager": "数据管理",
     "favorites": "收藏夹",
     "advancedMode": "高级模式",
@@ -168,7 +168,14 @@ const messages = {
     "basicMode": "基础",
     "contextMode": "上下文",
     "imageMode": "图像",
-    "videoMode": "视频"
+    "videoMode": "视频",
+    "modeTooltips": {
+      "basic": "快速优化与测试单条用户/系统提示词",
+      "context": "使用 {'{{'}变量{'}}'} 模板或在多轮对话上下文中定向优化",
+      "image": "编写与优化文生图、图生图及多图参考提示词并出图对比",
+      "video": "编写、反推参考视频并优化视频生成提示词，多列对比出片效果",
+      "arena": "固定同一条提示词与输入，横向对比多个模型或参数的真实输出"
+    }
   },
   "about": {
     "title": "提示词优化器",
@@ -176,6 +183,61 @@ const messages = {
     "websiteLabel": "always200.com",
     "documentation": "文档站",
     "documentationLabel": "docs.always200.com"
+  },
+  "docHelp": {
+    "openInDocs": "在文档站查看",
+    "expandDetails": "展开详细说明",
+    "collapseDetails": "收起详细说明",
+    "topics": {
+      "chooseWorkspace": {
+        "title": "如何选择工作区",
+        "tooltip": "查看各工作区区别（用户提示词 / 系统提示词 / 变量 / 多消息等）"
+      },
+      "testingEvaluation": {
+        "title": "测试与评估说明",
+        "tooltip": "了解左侧优化与右侧测试、分析与评估的区别"
+      },
+      "models": {
+        "title": "模型连接说明",
+        "tooltip": "了解文本、图像、视频连接与功能默认的配置方式"
+      },
+      "templates": {
+        "title": "优化模板说明",
+        "tooltip": "了解内置/自定义优化模板与迭代模板的用法"
+      },
+      "variables": {
+        "title": "变量管理说明",
+        "tooltip": "了解全局变量、临时变量与预定义变量的区别和语法"
+      },
+      "context": {
+        "title": "多消息与上下文说明",
+        "tooltip": "了解如何在多轮对话中管理消息、上下文变量与工具"
+      },
+      "arena": {
+        "title": "竞技场说明",
+        "tooltip": "了解如何用同一提示词横向对比多个模型或参数"
+      },
+      "data": {
+        "title": "数据管理与备份说明",
+        "tooltip": "了解本地导入导出、云端备份与导入码的使用方式"
+      },
+      "text2imageWorkspace": {
+        "title": "文生图工作区说明",
+        "tooltip": "了解文生图提示词优化、参考图复刻与多列出图对比"
+      },
+      "image2imageWorkspace": {
+        "title": "图生图工作区说明",
+        "tooltip": "了解基于单张输入图的改图提示词优化与多列对比"
+      },
+      "multiimageWorkspace": {
+        "title": "多图生图工作区说明",
+        "tooltip": "了解图1/图2顺序语义与多图组合生成对比"
+      },
+      "videoWorkspace": {
+        "title": "视频工作区说明",
+        "tooltip": "了解视频提示词编写、参考视频复刻与多列出片对比"
+      }
+    }
   },
   "settings": {
     "title": "设置",
@@ -218,7 +280,7 @@ const messages = {
       "invalidVersion": "无效的版本",
       "testFailed": "测试失败",
       "testError": "测试过程中发生错误",
-      "loadTemplatesFailed": "加载提示词失败",
+      "loadTemplatesFailed": "加载模板失败",
       "initFailed": "初始化失败：{error}",
       "loadModelsFailed": "加载模型列表失败",
       "initModelSelectFailed": "初始化模型选择失败",
@@ -227,14 +289,14 @@ const messages = {
       "clearHistoryFailed": "清空历史记录失败",
       "historyChainDeleteFailed": "删除历史记录失败",
       "historyRestoreFailed": "历史记录恢复失败：{error}",
-      "selectTemplateFailed": "选择提示词失败：{error}",
-      "noOptimizeTemplate": "请先选择优化提示词",
+      "selectTemplateFailed": "选择模板失败：{error}",
+      "noOptimizeTemplate": "请先选择优化模板",
       "noOptimizeModel": "请先选择优化模型",
-      "noIterateTemplate": "请先选择迭代提示词",
+      "noIterateTemplate": "请先选择迭代模板",
       "incompleteTestInfo": "请填写完整的测试信息",
       "favoriteNotInitialized": "收藏功能未初始化",
       "noContentToSave": "没有可保存的内容",
-      "noDefaultTemplate": "无法加载默认提示词",
+      "noDefaultTemplate": "无法加载默认模板",
       "optimizeProcessFailed": "优化过程出错",
       "promptServiceUnavailable": "优化服务暂不可用",
       "testProcessError": "测试过程中发生错误",
@@ -248,7 +310,7 @@ const messages = {
       "iterateComplete": "迭代优化完成",
       "iterateSuccess": "迭代优化成功",
       "modelSelected": "已选择模型: {name}",
-      "templateSelected": "已选择{type}提示词: {name}",
+      "templateSelected": "已选择{type}模板: {name}",
       "historyClear": "历史记录已清空",
       "historyChainDeleted": "历史记录已删除",
       "historyLoaded": "历史记录已加载",
@@ -268,8 +330,8 @@ const messages = {
       "iterateCompleteNoHistory": "迭代完成（历史记录服务不可用）"
     },
     "warn": {
-      "loadOptimizeTemplateFailed": "加载已保存的优化提示词失败",
-      "loadIterateTemplateFailed": "加载已保存的迭代提示词失败"
+      "loadOptimizeTemplateFailed": "加载已保存的优化模板失败",
+      "loadIterateTemplateFailed": "加载已保存的迭代模板失败"
     },
     "warning": {
       "cannotOptimizeRole": "无法优化 {role} 角色的消息",

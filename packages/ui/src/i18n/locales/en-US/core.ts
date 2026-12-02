@@ -168,7 +168,14 @@ const messages = {
     "basicMode": "Basic",
     "contextMode": "Context",
     "imageMode": "Image",
-    "videoMode": "Video"
+    "videoMode": "Video",
+    "modeTooltips": {
+      "basic": "Quickly optimize and test a standalone user or system prompt",
+      "context": "Build reusable {'{{'}variable{'}}'} templates or optimize messages inside multi-turn conversations",
+      "image": "Author, optimize, and compare text-to-image, image-to-image, and multi-image prompts",
+      "video": "Write, reverse-engineer, and optimize video prompts with side-by-side generation comparison",
+      "arena": "Compare real outputs across models or parameter settings using the same prompt and input"
+    }
   },
   "about": {
     "title": "Prompt Optimizer",
@@ -176,6 +183,61 @@ const messages = {
     "websiteLabel": "always200.com",
     "documentation": "Docs",
     "documentationLabel": "docs.always200.com"
+  },
+  "docHelp": {
+    "openInDocs": "Open in Docs",
+    "expandDetails": "Show Full Guide",
+    "collapseDetails": "Show Quick Summary",
+    "topics": {
+      "chooseWorkspace": {
+        "title": "Choose Workspace",
+        "tooltip": "Compare workspaces (User Prompt, System Prompt, Variable, Context, etc.)"
+      },
+      "testingEvaluation": {
+        "title": "Testing & Evaluation",
+        "tooltip": "Understand left-side editing vs right-side testing and evaluation"
+      },
+      "models": {
+        "title": "Model Connections",
+        "tooltip": "Learn how to configure text, image, video connections and function defaults"
+      },
+      "templates": {
+        "title": "Optimization Templates",
+        "tooltip": "Learn how built-in/custom optimization and iteration templates work"
+      },
+      "variables": {
+        "title": "Variable Management",
+        "tooltip": "Learn the differences and syntax for global, temporary, and predefined variables"
+      },
+      "context": {
+        "title": "Context & Multi-Message",
+        "tooltip": "Learn how to manage multi-turn messages, context variables, and tools"
+      },
+      "arena": {
+        "title": "Arena",
+        "tooltip": "Learn how to compare models or parameters side by side on the same prompt"
+      },
+      "data": {
+        "title": "Data Management & Backup",
+        "tooltip": "Learn about local import/export, cloud backups, and import codes"
+      },
+      "text2imageWorkspace": {
+        "title": "Text-to-Image Workspace",
+        "tooltip": "Learn how to optimize text-to-image prompts, replicate reference images, and compare outputs"
+      },
+      "image2imageWorkspace": {
+        "title": "Image-to-Image Workspace",
+        "tooltip": "Learn how to optimize image-editing prompts and compare results on the same input image"
+      },
+      "multiimageWorkspace": {
+        "title": "Multi-Image Workspace",
+        "tooltip": "Learn Image 1/Image 2 ordering semantics and multi-image generation comparison"
+      },
+      "videoWorkspace": {
+        "title": "Video Workspace",
+        "tooltip": "Learn how to write video prompts, replicate reference clips, and compare renders"
+      }
+    }
   },
   "settings": {
     "title": "Settings",

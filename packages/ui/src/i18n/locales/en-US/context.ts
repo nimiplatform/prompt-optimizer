@@ -6,12 +6,12 @@ const messages = {
     },
     "user": {
       "label": "Variable Mode",
-      "tooltip": "Optimize single user prompt, focus on variables and tools"
+      "tooltip": "Build reusable prompts with {'{{'}variables{'}}'} and test with different values on the right"
     },
     "system": {
       "label": "Multi-Message Mode",
-      "tooltip": "Optimize multiple system messages with full conversation management",
-      "selectMessageHint": "Select a system/user message to view its V0/V1 results"
+      "tooltip": "Optimize and test a selected system/user message within a full multi-turn conversation",
+      "selectMessageHint": "Select a system/user message to view and compare its original and optimized versions"
     },
     "actions": {
       "globalVariables": "Global Variables",
@@ -77,6 +77,7 @@ const messages = {
     "addFirstMessage": "Add your first message",
     "addMessage": "Add Message",
     "noTools": "No tools",
+    "toolsEmptyHint": "Define Function Calling tool names and JSON Schema parameters to test whether models invoke them accurately (validates tool calls only; does not call external APIs).",
     "addFirstTool": "Add first tool",
     "addTool": "Add Tool",
     "noDescription": "No description",

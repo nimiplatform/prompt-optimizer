@@ -299,7 +299,6 @@
             </template>
           </FocusAnalyzeButton>
         </template>
-        <CompareHelpButton v-if="!isCompact && (activeVariantIds.length >= 2)" />
       </template>
     </TestWorkspaceToolbar>
     </template>
@@ -370,6 +369,7 @@
                                     :content="getVariantResult(id).result"
                                     :output-record="getVariantResult(id)"
                                     :reasoning="getVariantResult(id).reasoning"
+                                    :placeholder="t('test.emptyHint.proVariable')"
                                     :streaming="variantRunning[id]"
                                     :token-usage="getVariantResult(id)?.tokenUsage"
                                     :enableCopy="true"
@@ -560,7 +560,6 @@ import TestPanelVersionSelect from '../TestPanelVersionSelect.vue'
 import TestSourceLinkedCard from '../TestSourceLinkedCard.vue'
 import {
     AnalyzeActionIcon,
-    CompareHelpButton,
     CompareRoleConfigDialog,
     EvaluationPanel,
     EvaluationScoreBadge,

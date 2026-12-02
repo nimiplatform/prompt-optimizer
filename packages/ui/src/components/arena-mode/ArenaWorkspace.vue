@@ -5,7 +5,7 @@
     <NCard size="small" class="arena-input" content-style="padding: 12px;">
       <TestInputSection v-model="session.state.prompt" :label="t('arena.prompt')" :show-header="false" :placeholder="t('arena.promptPlaceholder')" :min-rows="2" :max-rows="4" test-id="arena-prompt">
         <template #footer="{ openFullscreen }">
-          <TestWorkspaceToolbar class="arena-toolbar" embedded :running="session.running" :run-disabled="!canRunAll" run-test-id="arena-run-all" @run="perform(session.runAll)">
+          <TestWorkspaceToolbar class="arena-toolbar" embedded help-topic="arena" :running="session.running" :run-disabled="!canRunAll" run-test-id="arena-run-all" @run="perform(session.runAll)">
             <template #leading>
               <PromptGardenInspirationPopover mode="arena" :label="t('arena.benchmarks')" :has-prompt="!!session.state.prompt.trim()" :disabled="session.running || uploading" test-id="arena-garden" @apply="importGarden" @open-import="showGardenImport = true" />
               <NButton size="small" data-testid="arena-add" @click="addColumn"><template #icon><Plus :size="16" /></template>{{ t('arena.addColumn') }}</NButton>
@@ -55,7 +55,7 @@
             <NCard size="small" class="arena-result-card" content-style="padding: 0; height: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column;">
               <p v-if="session.state.results[c.id]?.error" role="alert" class="compact-test-error">{{ translateError(session.state.results[c.id].error!) }}</p>
               <AppPreviewImageGroup v-if="session.state.results[c.id]?.images.length"><div class="result-images"><ArenaImage v-for="(image, i) in session.state.results[c.id].images" :key="image.id + '-' + i" :asset-id="image.id" :label="c.modelId + ' ' + (i + 1)" :width="280" /></div></AppPreviewImageGroup>
-              <OutputDisplay v-if="!session.state.results[c.id]?.images.length || session.state.results[c.id]?.output.result || session.state.results[c.id]?.output.reasoning" :content="session.state.results[c.id]?.output.result || ''" :reasoning="session.state.results[c.id]?.output.reasoning" :output-record="session.state.results[c.id]?.output" :token-usage="session.state.results[c.id]?.output.tokenUsage" :loading="session.busy(c.id)" :enable-stop="session.cancellable(c.id)" mode="readonly" reasoning-mode="auto" :enable-edit="false" :enable-favorite="false" :enable-diff="false" :streaming="session.state.results[c.id]?.status === 'running' && c.kind === 'text'" height="100%" />
+              <OutputDisplay v-if="!session.state.results[c.id]?.images.length || session.state.results[c.id]?.output.result || session.state.results[c.id]?.output.reasoning" :content="session.state.results[c.id]?.output.result || ''" :reasoning="session.state.results[c.id]?.output.reasoning" :output-record="session.state.results[c.id]?.output" :token-usage="session.state.results[c.id]?.output.tokenUsage" :placeholder="t('test.emptyHint.arena')" :loading="session.busy(c.id)" :enable-stop="session.cancellable(c.id)" mode="readonly" reasoning-mode="auto" :enable-edit="false" :enable-favorite="false" :enable-diff="false" :streaming="session.state.results[c.id]?.status === 'running' && c.kind === 'text'" height="100%" />
             </NCard>
           </div>
         </article>

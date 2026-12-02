@@ -3,18 +3,18 @@
 This guide starts with model setup and ends with an improved prompt you can copy. You need one working text model for the first run.
 
 !!! warning "Before you begin"
-    Prompt Optimizer does not include a ready-to-use online model. Bring an API key from your model provider, or use a local model that is already running. A chat subscription and API access may be managed separately by the provider. See [Model Management](../basic/models.md) for the full setup.
+    Prompt Optimizer does not include a ready-to-use online model. Bring an API key from your model provider, or use a local model that is already running. A chat subscription and API access may be managed separately by the provider. See [Model Connections](../basic/models.md) for the full setup.
 
 ## 1. Connect a text model
 
 1. Open the [online optimizer](https://prompt.always200.com/#/basic/user) or the desktop app.
-2. Click **Model Manager** at the top. Stay on **Text Models** and click **Add**.
+2. Click **Model Connections** at the top. Stay on **Text** and click **Add Connection**.
 3. Enter a display name, choose a provider for which you have an API key, enter the key, and select a model your account can use. For a built-in official provider, keep the automatically filled API URL at first.
 4. Click **Test Connection**. When it succeeds, click **Create** and make sure the model is enabled.
 
-If you do not have an API key yet, read [Model Management: Before you start](../basic/models.md#before-you-start). For connection errors, see [Connection Issues](../help/connection-issues.md).
+If you do not have an API key yet, read [Model Connections: Before you start](../basic/models.md#before-you-start). For connection errors, see [Connection Issues](../help/connection-issues.md).
 
-![Text model list in Model Management](../assets/images/product/2026-11/model-manager.jpg)
+![Text model list in Model Connections](../assets/images/product/2026-11/model-manager.jpg)
 
 *Captured in an isolated demo environment on the November 2026 development build. Configure your own working connection; a preset name does not grant API access.*
 
@@ -38,7 +38,10 @@ The screenshot shows a real optimization and test run. Check dates, times, lengt
 
 The output here is an **improved task instruction**, not the finished email. To see an email generated from that instruction inside Prompt Optimizer, run a test on the right.
 
-If **Optimize** is unavailable, check that the original prompt has text and that an enabled **Optimization Model** is selected. If a request fails, return to Model Manager and test the connection again; see [Troubleshooting](../help/troubleshooting.md).
+!!! tip "Right-side testing: User Prompt vs. System Prompt"
+    In **User Prompt Optimization**, your prompt is already a complete task instruction and can be run directly on the right. If you switch to **System Prompt Optimization**, your prompt defines a role and rules, so you also need to provide a **Sample User Input** on the right to simulate a real request.
+
+If **Optimize** is unavailable, check that the original prompt has text and that an enabled **Optimization Model** is selected. If a request fails, return to **Model Connections** and test the connection again; see [Troubleshooting](../help/troubleshooting.md).
 
 ## What next?
 
@@ -47,4 +50,4 @@ If **Optimize** is unavailable, check that the original prompt has text and that
 - To keep the prompt, use [Favorites & Import](../basic/favorites.md).
 - To work on reusable rules, variable templates, or images, see [Choose Workspace](choose-workspace.md).
 
-Your first optimization is complete at this point. Image features need additional model setup; see [Model Management](../basic/models.md#model-types).
+Your first optimization is complete at this point. Image features need additional model setup; see [Model Connections](../basic/models.md#model-types).

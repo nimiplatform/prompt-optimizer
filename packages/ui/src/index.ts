@@ -53,6 +53,7 @@ export { useNaiveTheme } from "./composables/ui/useNaiveTheme";
  */
 // Components
 export { default as ToastUI } from "./components/Toast.vue";
+export { default as DocHelpButton } from "./components/common/DocHelpButton.vue";
 export { default as ModelManagerUI } from "./components/ModelManager.vue";
 export { default as PromptPanelUI } from "./components/PromptPanel.vue";
 export { default as OutputDisplay } from "./components/OutputDisplay.vue";

@@ -6,12 +6,12 @@ const messages = {
     },
     "user": {
       "label": "变量模式",
-      "tooltip": "优化单条用户提示词，专注于变量和工具配置"
+      "tooltip": "用 {'{{'}变量{'}}'} 编写可复用模板，在右侧填变量值测试"
     },
     "system": {
       "label": "多消息模式",
-      "tooltip": "优化多条系统消息，支持完整的对话管理",
-      "selectMessageHint": "请选择一条 system/user 消息以查看 V0/V1 优化结果"
+      "tooltip": "在多轮对话上下文中，选定某条 system/user 消息进行优化与测试",
+      "selectMessageHint": "请先选择一条 system/user 消息，即可查看并对比它的原始与优化版本"
     },
     "actions": {
       "globalVariables": "全局变量",
@@ -102,6 +102,7 @@ const messages = {
     "addFirstMessage": "添加您的第一条消息",
     "addMessage": "添加消息",
     "noTools": "暂无工具",
+    "toolsEmptyHint": "定义 Function Calling 工具名称与 JSON Schema 参数，用于在右侧测试模型能否准确发起调用（仅验证调用参数，不会实际请求外部接口）。",
     "addFirstTool": "添加第一个工具",
     "addTool": "添加工具",
     "noDescription": "暂无描述",
