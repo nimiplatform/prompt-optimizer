@@ -202,3 +202,12 @@ AGENTS.md
 .codex-run/
 .codex-tmp/
 .trellis/
+
+.nimi/local/
+dist-web/
+!AGENTS.md
+!.agents/
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/nimi-app-lifecycle/

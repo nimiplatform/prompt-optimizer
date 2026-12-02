@@ -36,7 +36,7 @@ export interface VideoUsage {
   totalTokens?: number
   outputSeconds?: number
 }
-export const VIDEO_PROVIDER_IDS = ['ark', 'byteplus', 'minimax', 'minimax-intl'] as const
+export const VIDEO_PROVIDER_IDS = ['ark', 'byteplus', 'minimax', 'minimax-intl', 'nimi'] as const
 export type VideoProviderId = typeof VIDEO_PROVIDER_IDS[number]
 export interface VideoModelSpec {
   id: string
@@ -54,6 +54,7 @@ export interface VideoModelSpec {
 }
 export interface VideoReference { role: VideoReferenceRole; url: string }
 export interface VideoGenerationInput {
+  clientSubmissionId?: string
   model: string
   modelId?: string
   configModelId?: string
@@ -68,6 +69,7 @@ export interface VideoGenerationInput {
 export interface VideoTaskResult {
   id: string
   status: VideoTaskStatus
+  videoAssetId?: string
   videoUrl?: string
   expiresAt?: number
   usage?: VideoUsage

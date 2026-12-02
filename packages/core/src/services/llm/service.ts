@@ -1,3 +1,4 @@
+import { isPromptOptimizerNimi } from '../nimi/session'
 import { resolveRuntimeTextModel, type RuntimeModelSelection } from '../model/runtime-selection';
 import type {
   ILLMService,
@@ -44,7 +45,7 @@ export class LLMService implements ILLMService {
       throw new RequestConfigError('Messages array cannot be empty');
     }
     messages.forEach(msg => {
-      if (!msg.role || !msg.content) {
+      if (!msg.role || (!msg.content && !msg.tool_calls?.length)) {
         throw new RequestConfigError('Invalid message format: missing required fields');
       }
       if (!['system', 'user', 'assistant', 'tool'].includes(msg.role)) {
@@ -413,7 +414,7 @@ export class LLMService implements ILLMService {
  */
 export function createLLMService(modelManager: ModelManager, registry?: ITextAdapterRegistry): ILLMService {
   // 在Electron环境中，返回代理实例
-  if (isRunningInElectron()) {
+  if (!isPromptOptimizerNimi() && isRunningInElectron()) {
     console.log('[LLM Service Factory] Electron environment detected, using proxy.');
     return new ElectronLLMProxy();
   }

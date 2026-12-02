@@ -1,3 +1,5 @@
+import { isPromptOptimizerNimi } from '../nimi/session'
+import { nimiImageConfigs } from '../nimi/image'
 import type { ImageModelConfig, IImageAdapterRegistry } from '../image/types'
 import { ImageAdapterRegistry } from '../image/adapters/registry'
 import { getEnvVar } from '../../utils/environment'
@@ -99,6 +101,7 @@ function shouldEnableFromRequiredFields(
  * @param registry 可选，图像适配器注册表（用于依赖注入和测试）
  */
 export function getDefaultImageModels(registry?: IImageAdapterRegistry, readEnv = getEnvVar): Record<string, ImageModelConfig> {
+  if (isPromptOptimizerNimi()) return Object.fromEntries(nimiImageConfigs().map(config => [config.id, config]))
   const adapterRegistry = registry || new ImageAdapterRegistry()
   const result: Record<string, ImageModelConfig> = {}
 

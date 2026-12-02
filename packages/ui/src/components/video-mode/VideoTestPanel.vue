@@ -346,7 +346,7 @@ const confirmRuns = async (ids: readonly VideoVariantId[]) => {
     const unpriced = drafts.some(run => !run.cost)
     const summaries = drafts.map(run => h('div', [
       run.variantId!.toUpperCase(), sourceLabel(run.source, run.sourceVersion),
-      run.modelName, ...(run.modelName !== run.model ? [run.model] : []),
+      run.modelName, ...(run.providerId !== 'nimi' && run.modelName !== run.model ? [run.model] : []),
       describe(run.params), t('video.refCount', { n: run.images.length }),
       run.cost ? formatMoney(run.cost.amount, run.cost.currency) : t('video.billAtProvider'),
     ].join(' · ')))

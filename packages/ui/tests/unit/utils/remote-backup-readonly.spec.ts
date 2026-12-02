@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-vi.mock('@prompt-optimizer/core', () => ({ getEnvVar: () => '' }))
+vi.mock('@prompt-optimizer/core', () => ({ isPromptOptimizerNimi: () => false, getEnvVar: () => '' }))
 import { createRemoteObjectStore } from '../../../src/utils/remote-backup'
 import { listRemoteSnapshotBackups, REMOTE_SNAPSHOT_SCHEMA_VERSION } from '../../../src/utils/remote-snapshot-backup'
 import type { RemoteObjectStore } from '../../../src/utils/remote-backup'

@@ -1,5 +1,15 @@
 # Prompt Optimizer 🚀
 
+This Nimi fork is based on [linshenkx/prompt-optimizer](https://github.com/linshenkx/prompt-optimizer/tree/7cca05a8f90ebc4be9bba4c06cf6133bbbc8ca7a), revision `7cca05a` (2.17.3). For this edition, start with [Prompt Optimizer for Nimi](NIMI_APP.en.md). The upstream setup and deployment guide follows below.
+
+### Developing the Nimi edition
+
+Use Node 24.22.3 and pnpm 10.34.7. Start the desktop workspace with `pnpm dev`; Home supervises the shared Electron carrier. To reopen existing work, use `pnpm exec nimi-app dev --list-registrations` and then `pnpm exec nimi-app dev --resume <selector>`.
+
+For Web, configure a trusted certificate and key for `prompt-optimizer.localhost` using `NIMI_WEB_TLS_CERT` and `NIMI_WEB_TLS_KEY`, then run `pnpm dev:web`. The development origin is `https://prompt-optimizer.localhost:4483`. Official sign-in also requires admission of that exact source. The hosted release build targets `https://prompt-optimizer.nimi.xyz`.
+
+Run `pnpm typecheck:nimi` and `pnpm exec nimi-app test` for the Nimi edition. Release and acceptance results, including the package combination for ordered image inputs, are recorded in the [acceptance report](docs/nimi-acceptance.md).
+
 <div align="center">
 
 English | [中文](README.zh-CN.md)

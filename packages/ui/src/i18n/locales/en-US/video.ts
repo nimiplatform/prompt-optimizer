@@ -96,6 +96,8 @@ export default {
     "cancel": "Cancel task",
     "linkExpired": "This video link has expired. Check the task for an available link.",
     "taskId": "Task ID · {id}",
+    "recoverHint": "Look up the original Nimi request to check its status without submitting another video.",
+    "recoverTask": "Find original task",
     "unknownHint": "The provider may have received this request. Check the provider console before starting another paid test.",
     "acknowledge": "Stop local tracking",
     "untrackConfirm": "Check the provider console before continuing. The task may still run and incur charges. Stopping local tracking lets you start a new task.",
@@ -152,6 +154,7 @@ export default {
     "textMode": "Text to video",
     "referenceBadge": "Up to {n} references",
     "providers": {
+      "nimi": "Nimi",
       "ark": "Volcengine Ark (China)",
       "byteplus": "BytePlus ModelArk (International)",
       "minimax": "MiniMax Hailuo (China)",

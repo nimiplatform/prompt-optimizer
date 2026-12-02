@@ -1,3 +1,5 @@
+import { isPromptOptimizerNimi } from '../../nimi/session'
+import { nimiImageAdapter } from '../../nimi/image'
 import {
   IImageAdapterRegistry,
   IImageProviderAdapter,
@@ -43,6 +45,10 @@ export class ImageAdapterRegistry
    * 初始化并注册所有适配器
    */
   protected initializeAdapters(): void {
+    if (isPromptOptimizerNimi()) {
+      this.adapters.set('nimi', nimiImageAdapter)
+      return
+    }
     // 注册所有适配器
     const geminiAdapter = new GeminiImageAdapter()
     const seedreamAdapter = new SeedreamImageAdapter()

@@ -1,3 +1,5 @@
+import { isPromptOptimizerNimi } from '../nimi/session'
+import { nimiTextConfigs } from '../nimi/text'
 import type { TextModelConfig } from './types';
 import type { ITextAdapterRegistry } from '../llm/types';
 import { TextAdapterRegistry } from '../llm/adapters/registry';
@@ -79,6 +81,7 @@ export function getBuiltinModelIds(): string[] {
  * @param registry 可选，文本适配器注册表（用于依赖注入和测试）
  */
 export function getDefaultTextModels(registry?: ITextAdapterRegistry, readEnv = getEnvVar): Record<string, TextModelConfig> {
+  if (isPromptOptimizerNimi()) return Object.fromEntries(nimiTextConfigs().map(config => [config.id, config]));
   const adapterRegistry = registry || new TextAdapterRegistry();
   const result: Record<string, TextModelConfig> = {};
 
@@ -208,6 +211,7 @@ export function getDefaultTextModels(registry?: ITextAdapterRegistry, readEnv = 
 export function getAllModels(registry?: ITextAdapterRegistry): Record<string, TextModelConfig> {
   // 生成静态模型配置
   const staticModels = getDefaultTextModels(registry);
+  if (isPromptOptimizerNimi()) return staticModels;
 
   // 生成动态自定义模型（现在返回 TextModelConfig 格式）
   const dynamicModels = generateDynamicModels();

@@ -1,3 +1,4 @@
+import { isPromptOptimizerNimi, editInNimi } from '../nimi/session'
 import { z } from 'zod'
 import { VIDEO_CREATE_SESSION_KEY } from '../../constants/storage-keys'
 import type { IImportExportable } from '../../interfaces/import-export'
@@ -182,11 +183,18 @@ export class VideoModelManager implements IImportExportable {
   }
 
   async exportData(): Promise<VideoModelConfig[] | null> {
+    if (isPromptOptimizerNimi()) return []
+
     const raw = await this.read()
     return raw == null ? null : readConfigs(raw)
   }
 
   async importData(value: unknown): Promise<void> {
+    if (isPromptOptimizerNimi()) {
+      if (!Array.isArray(value) || value.length) editInNimi()
+      return
+    }
+
     const incoming = parseImport(value)
     const raw = await this.read()
     const incomingDefault = incoming.find(config => config.id === DEFAULT_VIDEO_CONFIG_ID)
@@ -203,6 +211,8 @@ export class VideoModelManager implements IImportExportable {
   }
 
   async validateData(data: unknown): Promise<boolean> {
+    if (isPromptOptimizerNimi()) return Array.isArray(data) && data.length === 0
+
     try { parseImport(data); return true } catch { return false }
   }
 

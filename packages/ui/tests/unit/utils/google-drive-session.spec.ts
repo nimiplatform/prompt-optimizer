@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const config = vi.hoisted(() => ({ clientId: '' }))
-vi.mock('@prompt-optimizer/core', () => ({ getEnvVar: () => config.clientId }))
+vi.mock('@prompt-optimizer/core', () => ({ isPromptOptimizerNimi: () => false, getEnvVar: () => config.clientId }))
 import {
   createRemoteObjectStore, GOOGLE_DRIVE_TOKEN_STORAGE_PREFIX,
   getGoogleDriveAuthorizationState, isGoogleDriveAuthorizationPersistent,

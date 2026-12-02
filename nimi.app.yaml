@@ -1,0 +1,177 @@
+app_id: io.github.nimiplatform.prompt-optimizer
+public_slug: prompt-optimizer
+display_name: Prompt Optimizer
+version: 2.17.3
+profile: standalone
+manifest_role: submitted-input
+desktop:
+  window:
+    width: 1360
+    height: 900
+    min_width: 680
+    min_height: 560
+app_access:
+  - runtime.consume
+capability_contract_refs:
+  - text.generate
+  - image.generate
+  - video.generate
+required_standardized_feature_refs: []
+storage_policy:
+  kind: nimi-mediated-default
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:1430
+  web:
+    command: pnpm run dev:web-renderer
+    origin: https://prompt-optimizer.localhost:4483
+    redirect_uri: https://prompt-optimizer.localhost:4483/
+    client_id: io.github.nimiplatform.prompt-optimizer.web.dev
+metadata:
+  summary: Write, refine and compare prompts, then test them with text, image and
+    video models.
+  icon: packages/desktop/icons/512x512.png
+  release_notes: releases/v2.17.3.nimi.md
+  author: linshenkx and Prompt Optimizer contributors, with Nimi adaptation by
+    Nimi contributors
+  homepage_url: https://github.com/nimiplatform/prompt-optimizer
+  support_url: https://github.com/nimiplatform/prompt-optimizer/issues
+  storefront:
+    schema_version: 2
+    default_locale: zh
+    primary_genre: creative-studio
+    secondary_genres:
+      - video-media
+    tag_ids:
+      - editing
+      - text
+      - image
+      - video
+      - creativity
+    brand:
+      accent_color: "#8E46DC"
+      surface_tone: dark
+    locales:
+      zh:
+        display_name: Prompt Optimizer 提示词优化器
+        tagline: 改一句提示词，用同一道题检验改写的效果。
+        summary: 把想法写成提示词，比较不同版本和模型的回答。在图像和视频工作区生成作品，把值得复用的提示词存入收藏。
+        highlights:
+          - id: test-revisions
+            title: 比较原稿与改稿
+            description: 用同一模型测试两版提示词，逐项检查回答是否满足你的要求。
+          - id: reuse-prompts
+            title: 让同一份模板适用于下一项任务
+            description: 为读者、主题或语气设置变量，换一组值再测试，把满意的提示词存入收藏。
+            showcase_id: variable-prompt
+          - id: media
+            title: 看看提示词变成画面是什么样
+            description: 编写图像或视频提示词，选择对应模型生成作品，再根据画面调整描述。
+      en:
+        display_name: Prompt Optimizer
+        tagline: Revise a prompt, then test both versions on the same task.
+        summary: Draft prompts, compare versions and models, and generate images or
+          video. Keep the prompts worth reusing in Favorites.
+        introduction_file: NIMI_APP.en.md
+        highlights:
+          - id: test-revisions
+            title: Put the rewrite to the test
+            description: Run the original and revised prompts through the same model and
+              compare how well each answer meets your brief.
+          - id: reuse-prompts
+            title: Adapt one prompt to the next task
+            description: Add variables for the audience, topic, or tone. Try a new set of
+              values and save the prompt to Favorites.
+            showcase_id: variable-prompt
+          - id: media
+            title: See what your prompt looks like
+            description: Write a visual prompt, choose an image or video model, and adjust
+              the description after you see the result.
+    media:
+      capsule_wide:
+        default: assets/storefront/capsule.webp
+        alt:
+          en: The Prompt Optimizer wordmark and violet emblem on a field of fine curved
+            lines.
+          zh: 细密弧线上排列的 Prompt Optimizer 名称与紫色标志。
+      hero_banner:
+        default: assets/storefront/hero-zh.webp
+        locales:
+          en: assets/storefront/hero-en.webp
+        focal_point:
+          x: 0.55
+          y: 0.53
+        alt:
+          zh: 一句关于雨夜的简短描述，经手稿批注细化成带灯光和场景的画面提示词。
+          en: A short rainy street prompt and a revision that specifies the light and the
+            scene.
+      showcase:
+        - id: workspace
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          default: assets/storefront/workspace.webp
+          title:
+            zh: 为图书馆活动改写提示词
+            en: Revise a library event prompt
+          caption:
+            zh: 桌面实拍。用社区图书馆春季阅读活动作示例，将一句邀请需求优化为包含读者、语气和目标的提示词。
+            en: Desktop capture of a sample spring reading event. A brief invitation request
+              becomes a prompt specifying its audience, tone, and goal.
+          alt:
+            zh: Prompt Optimizer 中的提示词编辑工作区。
+            en: The prompt editing workspace in Prompt Optimizer.
+        - id: variable-prompt
+          kind: poster
+          target_carrier: all
+          is_fictional_sample: true
+          default: assets/storefront/variables-zh.webp
+          locales:
+            en: assets/storefront/variables-en.webp
+          title:
+            zh: 会随读者改变的提示词
+            en: One prompt for different readers
+          caption:
+            zh: 变量模板的写法示例。更改读者或主题，可用同一句提示词测试另一组内容。
+            en: An example of a variable prompt. Change the reader or topic and use the same
+              prompt to test a new brief.
+          alt:
+            zh: 一张印有读者与主题变量的示例提示词，以及两组可替换的取值。
+            en: A sample prompt with reader and topic placeholders and two sets of example
+              values.
+safety_profile:
+  intended_audience: general
+  content_descriptors: []
+  ai:
+    direct_interaction: true
+    interaction_notice: absent
+    risk_features:
+      - realistic-face-manipulation
+    subject_notice: not-applicable
+    outputs:
+      - modality: text
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+      - modality: image
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+      - modality: video
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+  data_practices:
+    publisher_direct_external_network: true
+    telemetry: []
+    third_party_account: optional
+    user_content_sharing: private
+    commercial_features: []
+    sensitive_data_categories: []
+  high_impact_decision_uses: []

@@ -96,6 +96,8 @@ export default {
     "cancel": "取消任务",
     "linkExpired": "视频链接已过期，可查询任务查看可用链接。",
     "taskId": "任务 ID · {id}",
+    "recoverHint": "查询这次 Nimi 请求可找回任务并查看进度，无需再次生成。",
+    "recoverTask": "找回原任务",
     "unknownHint": "服务商可能已经收到请求。再次付费生成前请先查看服务商控制台。",
     "acknowledge": "停止本地跟踪",
     "untrackConfirm": "请先查看服务商控制台。任务可能仍在运行并产生费用。停止本地跟踪后可以发起新任务。",
@@ -152,6 +154,7 @@ export default {
     "textMode": "文生视频",
     "referenceBadge": "最多 {n} 张参考图",
     "providers": {
+      "nimi": "Nimi",
       "ark": "火山方舟（中国站）",
       "byteplus": "BytePlus ModelArk（国际站）",
       "minimax": "MiniMax 海螺（中国站）",

@@ -1,3 +1,5 @@
+import { isPromptOptimizerNimi } from '../../nimi/session'
+import { nimiTextAdapter } from '../../nimi/text'
 import type {
   ITextAdapterRegistry,
   ITextProviderAdapter,
@@ -42,7 +44,7 @@ export class TextAdapterRegistry
 {
   constructor(subscription?: ChatGPTSubscriptionSession) {
     super();
-    if (subscription || isRunningInElectron()) {
+    if (!isPromptOptimizerNimi() && (subscription || isRunningInElectron())) {
       this.adapters.set(CHATGPT_SUBSCRIPTION_PROVIDER, new ChatGPTSubscriptionAdapter(subscription));
     }
   }
@@ -63,6 +65,10 @@ export class TextAdapterRegistry
    * 初始化并注册所有适配器
    */
   protected initializeAdapters(): void {
+    if (isPromptOptimizerNimi()) {
+      this.adapters.set('nimi', nimiTextAdapter)
+      return
+    }
     // 注册适配器
     const openaiAdapter = new OpenAIAdapter();
     const openaiCompatibleAdapter = new OpenAICompatibleAdapter();

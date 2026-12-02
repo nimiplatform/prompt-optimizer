@@ -59,7 +59,7 @@ import {
 const isRunningInElectronMock = vi.fn(() => false)
 const getEnvVarMock = vi.fn(() => '')
 
-vi.mock('@prompt-optimizer/core', () => ({
+vi.mock('@prompt-optimizer/core', () => ({ isPromptOptimizerNimi: () => false,
   isRunningInElectron: () => isRunningInElectronMock(),
   getEnvVar: (key: string) => getEnvVarMock(key),
 }))

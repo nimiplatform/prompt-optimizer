@@ -333,3 +333,9 @@ export { createBrowserBridgeHost } from './services/browser-bridge/session'
 export type { BrowserBridgeHost, BrowserSourceSession } from './services/browser-bridge/session'
 export * from './services/browser-bridge/protocol'
 export { ComparisonRepositoryError } from './services/text-comparison/validation'
+
+export { installPromptOptimizerNimi, refreshPromptOptimizerNimiModels, isPromptOptimizerNimi } from './services/nimi/session'
+export { readPromptOptimizerVideoAsset } from './services/nimi/video'
+
+export { NimiWorkspaceStorage } from './services/nimi/storage'
+export { NimiImageStorage } from './services/nimi/image-storage'

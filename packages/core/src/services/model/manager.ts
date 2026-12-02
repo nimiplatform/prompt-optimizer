@@ -1,3 +1,5 @@
+import { editInNimi, isPromptOptimizerNimi } from '../nimi/session'
+import { nimiTextConfigs } from '../nimi/text'
 import { IModelManager, ModelConfig, TextModel, TextModelConfig, TextProvider } from './types';
 import { IStorageProvider } from '../storage/types';
 import { decodeTextModelSelection, resolveTextModelSelection } from './selection';
@@ -40,7 +42,7 @@ export class ModelManager implements IModelManager {
     // 使用适配器确保所有存储提供者都支持高级方法
     this.storage = new StorageAdapter(storageProvider);
     this.registry = registry;
-    this.initPromise = this.init().catch(err => {
+    this.initPromise = isPromptOptimizerNimi() ? Promise.resolve() : this.init().catch(err => {
       console.error('Model manager initialization failed:', err);
       throw err;
     });
@@ -1466,6 +1468,27 @@ export class ModelManager implements IModelManager {
  * @param storageProvider 存储提供器实例
  * @returns 模型管理器实例
  */
+class NimiTextModelManager extends ModelManager {
+  override async isInitialized() { return true }
+  override async cleanupUnusedDefaults() {}
+  override async getAllModels() { return nimiTextConfigs() }
+  override async getModel(key: string) {
+    const selection = decodeTextModelSelection(key)
+    const config = nimiTextConfigs().find(item => item.id === (selection?.modelId ?? key))
+    return config && selection ? { ...config, paramOverrides: selection.paramOverrides } : config
+  }
+  override async addModel() { editInNimi() }
+  override async updateModel() { editInNimi() }
+  override async deleteModel() { editInNimi() }
+  override async enableModel() { editInNimi() }
+  override async disableModel() { editInNimi() }
+  override async syncSubscriptionModels() { editInNimi() }
+  // AIConfig belongs to Home. Workspace exports contain business data only.
+  override async exportData() { return [] }
+  override async validateData(data: unknown) { return Array.isArray(data) && data.length === 0 }
+  override async importData(data: unknown) { if (!await this.validateData(data)) editInNimi() }
+}
+
 export function createModelManager(storageProvider: IStorageProvider, registry?: ITextAdapterRegistry): ModelManager {
-  return new ModelManager(storageProvider, registry);
+  return isPromptOptimizerNimi() ? new NimiTextModelManager(storageProvider, registry) : new ModelManager(storageProvider, registry);
 }

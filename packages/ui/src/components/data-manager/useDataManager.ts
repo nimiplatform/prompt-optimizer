@@ -555,7 +555,7 @@ export function useDataManager(props: DataManagerProps, emit: DataManagerEmits) 
   const persistRemoteSettings = (markDirty = true) => {
     remoteSettings.value = rememberRemoteBackupProvider(remoteSettings.value)
     try {
-      saveRemoteBackupSettings(remoteSettings.value)
+      void Promise.resolve(saveRemoteBackupSettings(remoteSettings.value)).catch(() => toast.warning(t('dataManager.remote.settingsNotSaved')))
     } catch {
       toast.warning(t('dataManager.remote.settingsNotSaved'))
     }

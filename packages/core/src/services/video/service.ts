@@ -1,3 +1,5 @@
+import { isPromptOptimizerNimi } from '../nimi/session'
+import { nimiVideoService } from '../nimi/video'
 import type { IPreferenceService } from '../preference/types'
 import { ARK_VIDEO_BASE_URL, getVideoModelSpec, resolveVideoConfigModel, videoWireModel } from '../video-model/catalog'
 import { DEFAULT_VIDEO_CONFIG_ID, VideoModelManager, summarizeVideoModel, type VideoModelConfig, type VideoModelSummary } from '../video-model/manager'
@@ -11,6 +13,7 @@ export interface VideoService extends Pick<VideoModelManager, 'listModels' | 'ge
   model(configId?: string): Promise<VideoModelSummary>
   testConnection(configId: string): Promise<void>
   create(input: VideoGenerationInput): Promise<string>
+  lookupSubmission?(clientSubmissionId: string): Promise<VideoTaskResult>
   query(id: string, configId?: string, baseURL?: string, identity?: VideoRunIdentity): Promise<VideoTaskResult>
   cancel(id: string, configId?: string, baseURL?: string, identity?: VideoRunIdentity): Promise<void>
 }
@@ -22,16 +25,20 @@ interface VideoAdapter {
   cancel?(config: VideoModelConfig, id: string): Promise<void>
 }
 export class VideoAdapterRegistry {
-  private readonly adapters: Record<VideoProviderId, VideoAdapter>
+  private readonly adapters: Record<Exclude<VideoProviderId, 'nimi'>, VideoAdapter>
   constructor(send: typeof fetch) {
     const ark = new ArkVideoAdapter(send)
     const minimax = new MiniMaxVideoAdapter(send)
     this.adapters = { ark, byteplus: ark, minimax, 'minimax-intl': minimax }
   }
-  get(provider: VideoProviderId) { return this.adapters[provider] }
+  get(provider: VideoProviderId) {
+    if (provider === 'nimi') throw new Error('Connect through Nimi Home.')
+    return this.adapters[provider]
+  }
 }
 
 export function createVideoService(preferences: IPreferenceService, send: typeof fetch = fetch): VideoService {
+  if (isPromptOptimizerNimi()) return nimiVideoService
   const manager = new VideoModelManager(preferences)
   const registry = new VideoAdapterRegistry(send)
   const configForRun = async (configId?: string, expectedBaseURL?: string, identity?: Partial<VideoRunIdentity>) => {

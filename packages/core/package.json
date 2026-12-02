@@ -66,6 +66,8 @@
     "mustache": "^4.2.0",
     "openai": "^6.33.0",
     "uuid": "^13.0.2",
-    "zod": "^4.6.6"
+    "zod": "^4.6.6",
+    "@nimiplatform/sdk": "^0.24.0-rc.15",
+    "@nimiplatform/kit": "^0.24.0-rc.24"
   }
 }

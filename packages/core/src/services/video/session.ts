@@ -51,6 +51,7 @@ const defaultColumns = (configId: string): z.infer<typeof columns> => ({
   c: { source: 'workspace', configId, params: undefined }, d: { source: 'workspace', configId, params: undefined },
 })
 const job = z.object({
+  clientSubmissionId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/).optional(),
   localId: z.string().min(1).optional(), variantId: z.enum(VIDEO_VARIANT_IDS).optional(),
   source: z.string().optional(), sourceVersion: z.number().int().nonnegative().optional(), modelName: z.string().optional(),
   providerId: providerId.optional(), modelId: z.string().optional(), capabilityMode: capabilityMode.optional(),
@@ -59,7 +60,7 @@ const job = z.object({
   id: z.string().regex(/^[\w.-]+$/).optional(), status: z.enum([...VIDEO_STATUSES, 'submitting', 'unknown', 'untracked'] as const),
   configId: z.string().min(1).optional(), configModelId: z.string().min(1).optional(), baseURL: z.string().url().optional(),
   prompt: z.string(), submittedPrompt: z.string().optional(), model: z.string(), params, images: z.array(storedImage).max(MAX_STORED_VIDEO_REFERENCES), submittedAt: z.number(),
-  videoUrl: address.optional(), coverUrl: address.optional(), expiresAt: z.number().optional(),
+  videoAssetId: z.string().min(1).optional(), videoUrl: address.optional(), coverUrl: address.optional(), expiresAt: z.number().optional(),
   tokens: z.number().int().nonnegative().optional(), totalTokens: z.number().int().nonnegative().optional(), error: z.string().optional(),
 }).strict().refine(j => !!j.id || ['submitting','unknown','failed','untracked'].includes(j.status))
   .transform(run => {

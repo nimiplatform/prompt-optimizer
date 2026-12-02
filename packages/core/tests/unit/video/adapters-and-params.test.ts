@@ -171,7 +171,9 @@ describe('provider adapters', () => {
     }])
     const manager = new VideoModelManager(prefs)
     expect((await manager.getConfig('intl-legacy')).providerId).toBe('minimax-intl')
-    for (const provider of Object.values(VIDEO_PROVIDERS)) {
+    const { nimi, ...directProviders } = VIDEO_PROVIDERS
+    expect(nimi).toMatchObject({ apiKeyUrl: '', envKeys: [], defaultBaseURL: '' })
+    for (const provider of Object.values(directProviders)) {
       expect(provider.apiKeyUrl).toMatch(/^https:\/\//)
     }
   })

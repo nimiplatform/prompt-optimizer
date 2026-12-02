@@ -121,6 +121,7 @@ export abstract class AbstractAdapterRegistry<
    * @returns 静态模型数组
    */
   public getStaticModels(providerId: string): TModel[] {
+    if (providerId === 'nimi') return this.getModelsFromAdapter(this.getAdapter(providerId));
     const normalizedId = providerId.toLowerCase();
 
     // 尝试从缓存获取

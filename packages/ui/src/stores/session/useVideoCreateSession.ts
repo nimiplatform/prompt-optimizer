@@ -25,8 +25,8 @@ export function getVideoService(): VideoService {
 }
 type VideoRunDraft = Omit<VideoRun, 'submittedAt'> & { localId: string }
 const runIdentity = ({ providerId, modelId, configModelId }: VideoRun) => ({ providerId, modelId, configModelId })
-const taskFields = ({ id, status, videoUrl, coverUrl, expiresAt, usage, cost, error }: VideoRun) =>
-  ({ id, status, videoUrl, coverUrl, expiresAt, usage, cost, error })
+const taskFields = ({ id, status, videoUrl, videoAssetId, coverUrl, expiresAt, usage, cost, error }: VideoRun) =>
+  ({ id, status, videoUrl, videoAssetId, coverUrl, expiresAt, usage, cost, error })
 
 export const useVideoCreateSession = defineStore('video-create-session', () => {
   const state = ref(createDefaultVideoCreateState())
@@ -236,9 +236,10 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
     if (!compatibility.compatible) throw new Error(compatibility.reasonKey)
     if (!prompt.trim()) throw new Error('video.error.prompt')
     const { params } = resolveColumn(variantId, config)
-    return copy({ localId: uuid(), variantId, source: state.value.columns[variantId].source, prompt,
+    const localId = uuid()
+    return copy({ localId, ...(config.providerId === 'nimi' && { clientSubmissionId: localId }), variantId, source: state.value.columns[variantId].source, prompt,
       model: videoWireModel(config), modelId: config.modelId, providerId: config.providerId, modelName: videoModelLabel(config),
-      configId: config.id, ...(configModelId && { configModelId }), baseURL: config.baseURL, capabilityMode: context.mode,
+      configId: config.id, ...(configModelId && { configModelId }), ...(config.baseURL && { baseURL: config.baseURL }), capabilityMode: context.mode,
       cost: config.customModel ? null : spec.pricing.estimate(params, { ...context, baseURL: config.baseURL }),
       images: context.images, params, status: 'submitting' } satisfies VideoRunDraft)
   }
@@ -269,7 +270,7 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
       try {
         run.id = await service.create({ model: run.model, providerId: run.providerId, modelId: run.modelId, configModelId: run.configModelId,
           capabilityMode: run.capabilityMode, configId: run.configId, baseURL: run.baseURL,
-          params: copy(run.params), prompt: run.prompt, references })
+          params: copy(run.params), prompt: run.prompt, references, ...(run.clientSubmissionId && { clientSubmissionId: run.clientSubmissionId }) })
         run.status = 'queued'
       } catch (cause) {
         const failure = cause as { message?: string; code?: string } | null
@@ -281,14 +282,17 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
     } finally { submittingKey.value = undefined }
   }
   const refresh = async (run: VideoRun) => {
-    if (!run.id || run.status === 'untracked' || isQuerying(run)) return
+    if ((!run.id && !run.clientSubmissionId) || run.status === 'untracked' || isQuerying(run)) return
     const key = videoRunKey(run)
     const before = copy(run)
     queryingKeys.value.add(key)
     try {
       let result
       try {
-        result = await getVideoService().query(run.id, run.configId, run.baseURL, runIdentity(run))
+        const service = getVideoService()
+        if (run.id) result = await service.query(run.id, run.configId, run.baseURL, runIdentity(run))
+        else if (run.clientSubmissionId && service.lookupSubmission) result = await service.lookupSubmission(run.clientSubmissionId)
+        else return
       } catch (error) {
         if (isVideoRunActive(run)) pollErrors.value.set(key, error instanceof Error ? error.message : String(error))
         throw error
@@ -296,6 +300,7 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
       pollErrors.value.delete(key)
       const { usage, ...task } = result
       Object.assign(run, task)
+      if (!task.error) delete run.error
       if (usage) run.usage = { ...run.usage, ...usage }
       if (run.usage && run.baseURL && run.model === run.modelId) {
         const pricing = getVideoModelSpec(run.modelId, run.providerId)?.pricing

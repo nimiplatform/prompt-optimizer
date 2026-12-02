@@ -68,6 +68,7 @@
                         @open-github="openGithubRepo"
                     />
                 </template>
+                <template #connection><slot name="connection" /></template>
                 <template #main>
                     <NAlert v-if="saveFailure" class="workspace-save-warning" type="warning" data-testid="workspace-save-warning">
                         {{ t(saveFailure[1] === 'conflict' ? 'workspace.sessionConflict' : 'workspace.sessionSaveFailed') }}
@@ -95,17 +96,20 @@
             <BrowserBridgePanel v-if="services.browserBridge" :host="services.browserBridge" :product-version="appVersion" />
 
             <!-- Modals and Drawers that are conditionally rendered -->
-            <ModelManagerUI
-                ref="modelManagerDialogRef"
-                v-if="isReady"
-                v-model:show="modelManager.showConfig"
-                @models-updated="handleTextModelsUpdated"
-                @update:show="
-                    (v: boolean) => {
-                        if (!v) handleModelManagerClosed();
-                    }
-                "
-            />
+            <slot name="models" :show="modelManager.showConfig" :tab="requestedModelTab" :config-id="requestedConfigId"
+                :close="handleModelManagerClosed">
+                <ModelManagerUI
+                    ref="modelManagerDialogRef"
+                    v-if="isReady"
+                    v-model:show="modelManager.showConfig"
+                    @models-updated="handleTextModelsUpdated"
+                    @update:show="
+                        (v: boolean) => {
+                            if (!v) handleModelManagerClosed();
+                        }
+                    "
+                />
+            </slot>
             <TemplateManagerUI
                 v-if="isReady"
                 v-model:show="templateManagerState.showTemplates"
@@ -1996,7 +2000,11 @@ const handleTemplateManagerClosed = () => {
 
 // 提供 openModelManager 接口
 const modelManagerDialogRef = ref<InstanceType<typeof ModelManagerUI> | null>(null);
+const requestedModelTab = ref<"text" | "image" | "video" | "function">("text");
+const requestedConfigId = ref<string>();
 const openModelManager = async (tab: "text" | "image" | "video" | "function" = "text", configId?: string) => {
+    requestedModelTab.value = tab;
+    requestedConfigId.value = configId;
     modelManager.showConfig = true;
     await nextTick();
     if (typeof window !== "undefined") {
@@ -2016,6 +2024,7 @@ const openModelManager = async (tab: "text" | "image" | "video" | "function" = "
 const openNavModelManager = (compact = false) => {
     if (routeFunctionMode.value === 'video' && !isVideoExtension()) return openModelManager('video');
     if (compact) return openModelManager();
+    requestedConfigId.value = undefined;
     modelManager.showConfig = true;
 };
 provide("openModelManager", openModelManager);
@@ -2081,6 +2090,12 @@ const handleTextModelsUpdated = async () => {
 };
 
 // 模型管理器关闭回调
+const refreshWorkspaceModels = async () => {
+    await handleTextModelsUpdated();
+    window.dispatchEvent(new Event("image-workspace-refresh-image-models"));
+};
+onMounted(() => window.addEventListener("nimi-models-updated", refreshWorkspaceModels));
+onBeforeUnmount(() => window.removeEventListener("nimi-models-updated", refreshWorkspaceModels));
 const handleModelManagerClosed = async () => {
     try {
         modelManager.handleModelManagerClose();
@@ -2234,7 +2249,7 @@ const prepareForUpdate = createAppUpdatePreparation({
   subscribeToChanges: sessionManager.subscribeToSessionChanges,
   flush: sessionManager.saveAllSessions,
 });
-defineExpose({ prepareForUpdate });
+defineExpose({ prepareForUpdate, saveDrafts: sessionManager.saveAllSessions });
 
 // ⚠️ 具名函数：pagehide 事件处理器（Codex 建议）
 const handlePagehide = () => {

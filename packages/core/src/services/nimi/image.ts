@@ -1,0 +1,102 @@
+import { renderBitmapToBlob } from '../image/input-normalizer'
+import type { IImageProviderAdapter, ImageModel, ImageModelConfig } from '../image/types'
+import { nimiConfigurations, requireNimiScope } from './session'
+import { artifactBytes, bytesToBase64, decodeBase64, imageMime } from './media'
+import { nimiProvider } from './text'
+
+const imageParameters: ImageModel['parameterDefinitions'] = [
+  ['size', 'size'], ['aspectRatio', 'aspect_ratio'], ['quality', 'quality'],
+  ['negativePrompt', 'negativePrompt'], ['seed', 'seed'], ['outputFormat', 'outputFormat'],
+].map(([name, label]) => ({ name, type: name === 'seed' ? 'integer' : 'string',
+  labelKey: 'image.params.' + label + '.label', descriptionKey: 'image.params.' + label + '.description',
+  ...(name === 'outputFormat' && { allowedValues: ['png', 'jpeg', 'webp', 'gif', 'svg'] }) }))
+
+function model(id: string, name: string): ImageModel {
+  return { id, name, providerId: 'nimi', capabilities: { text2image: true, image2image: true, multiImage: true }, parameterDefinitions: imageParameters }
+}
+export function nimiImageConfigs(): ImageModelConfig[] {
+  return nimiConfigurations('image.generate').map(({ id, name, enabled }) => ({
+    id, name, enabled, providerId: 'nimi', modelId: id, provider: nimiProvider, model: model(id, name), connectionConfig: {},
+  }))
+}
+
+export const nimiImageAdapter: IImageProviderAdapter = {
+  getProvider: () => nimiProvider,
+  getModels: () => nimiImageConfigs().map(config => config.model),
+  async getModelsAsync() { return this.getModels() },
+  buildDefaultModel: id => model(id, id),
+  async generate(request, config) {
+    const scope = requireNimiScope()
+    const refs = request.inputImages?.length ? request.inputImages : request.inputImage ? [request.inputImage] : []
+    if (refs.length > 14) throw new Error('Select at most 14 reference images.')
+    const { outputMimeType, ...params } = { ...config.paramOverrides, ...request.paramOverrides }
+    const allowed = new Set([...imageParameters.map(parameter => parameter.name), 'strength', 'style'])
+    for (const name of Object.keys(params)) {
+      if (!allowed.has(name)) throw new Error('Unsupported Nimi image parameter: ' + name)
+    }
+    const outputFormat = params.outputFormat
+    if (outputFormat !== undefined && outputFormat !== 'png' && outputFormat !== 'jpeg' && outputFormat !== 'webp' && outputFormat !== 'gif' && outputFormat !== 'svg') {
+      throw new Error('Unsupported Nimi image output format.')
+    }
+    // The workspace requests a PNG by default. An explicitly selected model output
+    // format takes precedence, including formats with animation or vector content.
+    if (outputMimeType !== undefined && outputMimeType !== 'image/png') throw new Error('Unsupported workspace image encoding.')
+    const artifactIds: string[] = []
+    for (const reference of refs) {
+      scope.signal.throwIfAborted()
+      const { artifactId } = await scope.client.ai.artifacts.upload({
+        mimeType: imageMime(reference.mimeType), bytes: decodeBase64(reference.b64),
+      })
+      artifactIds.push(artifactId)
+    }
+    scope.signal.throwIfAborted()
+    const { job: submitted } = await scope.client.ai.scenarioJobs.submit({
+      type: 'image-generate', prompt: request.prompt, n: request.count,
+      negativePrompt: String(params.negativePrompt ?? ''), size: String(params.size ?? ''),
+      aspectRatio: String(params.aspectRatio ?? ''), quality: String(params.quality ?? ''), style: String(params.style ?? ''),
+      ...(typeof params.seed === 'number' && { seed: params.seed }),
+      ...(typeof params.strength === 'number' && { strength: params.strength }),
+      ...(outputFormat && { outputFormat }),
+      referenceImages: [], referenceImageArtifactId: artifactIds.length === 1 ? artifactIds[0] : '',
+      ...(artifactIds.length > 1 && { referenceImageArtifactIds: artifactIds }), mask: '', responseFormat: 'b64_json',
+    }, { configRef: config.modelId })
+    scope.signal.throwIfAborted()
+    let job = submitted
+    if (['submitted', 'queued', 'running'].includes(job.status)) {
+      const events = await scope.client.ai.scenarioJobs.subscribe(job.jobId)
+      const cancel = () => { void events.cancel().catch(() => {}) }
+      scope.signal.addEventListener('abort', cancel, { once: true })
+      try {
+        scope.signal.throwIfAborted()
+        for await (const event of events) {
+          scope.signal.throwIfAborted()
+          if (!['submitted', 'queued', 'running'].includes(event.job.status)) break
+        }
+      } finally {
+        scope.signal.removeEventListener('abort', cancel)
+        await events.cancel()
+      }
+      scope.signal.throwIfAborted()
+      job = (await scope.client.ai.scenarioJobs.get(job.jobId)).job
+    }
+    if (job.status !== 'completed') throw new Error(job.reasonDetail || job.reasonCode || job.status)
+    const images = await Promise.all(job.artifacts.filter(artifact => artifact.mimeType.startsWith('image/')).map(async artifact => {
+      const data = await artifactBytes(scope, artifact)
+      if (outputFormat && data.mimeType !== 'image/' + (outputFormat === 'svg' ? 'svg+xml' : outputFormat)) {
+        throw new Error('Nimi returned ' + data.mimeType + ' for the requested ' + outputFormat + ' image.')
+      }
+      if (!outputFormat && outputMimeType === 'image/png' && data.mimeType !== outputMimeType) {
+        const bitmap = await createImageBitmap(new Blob([Uint8Array.from(data.bytes)], { type: data.mimeType }))
+        try {
+          const png = await renderBitmapToBlob(bitmap, bitmap.width, bitmap.height, outputMimeType)
+          if (!png || png.type !== outputMimeType) throw new Error('Could not encode the generated image as PNG.')
+          return { b64: bytesToBase64(new Uint8Array(await png.arrayBuffer())), mimeType: png.type }
+        } finally { bitmap.close() }
+      }
+      return { b64: bytesToBase64(data.bytes), mimeType: data.mimeType }
+    }))
+    scope.signal.throwIfAborted()
+    if (!images.length) throw new Error('The completed Nimi job returned no image.')
+    return { images }
+  },
+}

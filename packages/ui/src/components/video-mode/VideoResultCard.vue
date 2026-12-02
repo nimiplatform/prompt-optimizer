@@ -12,9 +12,10 @@
         <span v-if="specsLabel">{{ specsLabel }}</span>
       </div>
       <video v-if="hasPlayableVideo" :key="videoRunKey(run)" controls playsinline preload="metadata"
-        :aria-label="group.toUpperCase() + ' · ' + sourceLabel" :src="run.videoUrl" />
+        :aria-label="group.toUpperCase() + ' · ' + sourceLabel" :src="playbackUrl" />
+      <p v-if="assetError" role="alert">{{ assetError }}</p>
       <p v-if="expired">{{ t('video.linkExpired') }}</p>
-      <p v-if="status === 'unknown'">{{ t('video.unknownHint') }}</p>
+      <p v-if="status === 'unknown'">{{ t(run.clientSubmissionId ? 'video.recoverHint' : 'video.unknownHint') }}</p>
       <p v-if="run.error">{{ run.error.startsWith('video.error.') ? t(run.error) : run.error }}</p>
       <p v-if="pollError" role="alert">{{ pollError }}</p>
       <div class="result-footer">
@@ -33,14 +34,16 @@
               {{ t('video.download') }}
             </NButton>
             <ThemedTooltip :label="t('video.open')">
-              <NButton size="tiny" quaternary tag="a" :href="run.videoUrl" rel="noopener noreferrer" target="_blank" :aria-label="t('video.open')">
+              <NButton size="tiny" quaternary tag="a" :href="playbackUrl" rel="noopener noreferrer" target="_blank" :aria-label="t('video.open')">
                 <template #icon><ExternalLink :size="13" /></template>
               </NButton>
             </ThemedTooltip>
           </template>
-          <NButton v-if="!extension && status !== 'untracked' && run.id && (['queued', 'running'].includes(status) || expired || missingUsage)"
-            size="tiny" :loading="querying" @click="emit('refresh', run)">{{ t(missingUsage && !expired ? 'video.refreshUsage' : 'video.refresh') }}</NButton>
+          <NButton v-if="!extension && status !== 'untracked' && run.id && (['queued', 'running'].includes(status) || expired || missingUsage || !!assetError)"
+            size="tiny" :loading="querying" @click="emit('refresh', run)">{{ t(missingUsage && !expired && !assetError ? 'video.refreshUsage' : 'video.refresh') }}</NButton>
           <NButton v-if="!extension && status === 'queued' && supportsCancel" size="tiny" :disabled="querying" @click="emit('cancel', run)">{{ t('video.cancel') }}</NButton>
+          <NButton v-if="!extension && status === 'unknown' && !run.id && run.clientSubmissionId"
+            size="tiny" :loading="querying" @click="emit('refresh', run)">{{ t('video.recoverTask') }}</NButton>
           <NButton v-if="canAcknowledge" size="tiny" @click="emit('acknowledge', run)">{{ t('video.acknowledge') }}</NButton>
         </NFlex>
       </div>
@@ -49,12 +52,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { NButton, NCard, NEmpty, NFlex, NText, useThemeVars } from 'naive-ui'
 import { Download, ExternalLink } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { getVideoModelSpec, videoRunKey,
+import { getVideoModelSpec, videoRunKey, readPromptOptimizerVideoAsset,
   type VideoRun, type VideoVariantId } from '@prompt-optimizer/core'
 import { useVideoSettings } from './useVideoSettings'
 import { useToast } from '../../composables/ui/useToast'
@@ -75,7 +78,28 @@ const toast = useToast()
 const theme = useThemeVars()
 const tokenCount = (value: number) => value.toLocaleString(locale.value)
 const expired = computed(() => !!props.run?.expiresAt && props.run.expiresAt <= props.now)
-const hasPlayableVideo = computed(() => !!props.run?.videoUrl && !expired.value)
+const assetUrl = ref('')
+const assetError = ref('')
+const assetExtension = ref('')
+watch([() => props.run?.videoAssetId, () => props.querying], async ([id, querying], _, invalidate) => {
+  let active = true
+  let url = ''
+  invalidate(() => { active = false; if (url) URL.revokeObjectURL(url) })
+  assetUrl.value = ''
+  assetError.value = ''
+  assetExtension.value = ''
+  if (!id || querying) return
+  try {
+    const blob = await readPromptOptimizerVideoAsset(id)
+    if (active) {
+      assetUrl.value = url = URL.createObjectURL(blob)
+      const extensions: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/ogg': 'ogv' }
+      assetExtension.value = extensions[blob.type] || ''
+    }
+  } catch (cause) { if (active) assetError.value = String(cause) }
+}, { immediate: true })
+const playbackUrl = computed(() => props.run?.videoAssetId ? assetUrl.value : props.run?.videoUrl)
+const hasPlayableVideo = computed(() => Boolean(playbackUrl.value) && !expired.value)
 const elapsed = computed(() => {
   if (!props.run || !['submitting', 'queued', 'running'].includes(props.status)) return ''
   const seconds = Math.max(0, Math.floor((props.now - props.run.submittedAt) / 1000))
@@ -126,11 +150,16 @@ const clickDownloadLink = (url: string, filename: string, external = false) => {
 }
 const download = async () => {
   const run = props.run
-  if (!run?.videoUrl || downloading.value) return
-  const { videoUrl } = run
-  const filename = (run.id ?? 'video') + '.mp4'
+  const videoUrl = playbackUrl.value
+  if (!run || !videoUrl || downloading.value) return
+  const extension = run.videoAssetId ? assetExtension.value : 'mp4'
+  const filename = (run.id ?? 'video') + (extension ? '.' + extension : '')
   downloading.value = true
   try {
+    if (run.videoAssetId) {
+      clickDownloadLink(videoUrl, filename)
+      return
+    }
     if (window.electronAPI?.video?.downloadResult) {
       await window.electronAPI.video.downloadResult(videoUrl)
       return

@@ -1,3 +1,5 @@
+import { editInNimi, isPromptOptimizerNimi } from '../nimi/session'
+import { nimiImageConfigs } from '../nimi/image'
 import {
   IImageModelManager,
   ImageModelConfig,
@@ -649,9 +651,27 @@ export class ImageModelManager implements IImageModelManager {
   }
 }
 
+class NimiImageModelManager extends ImageModelManager {
+  override async ensureInitialized() {}
+  override async isInitialized() { return true }
+  override async cleanupUnusedDefaults() {}
+  override async getAllConfigs() { return nimiImageConfigs() }
+  override async getConfig(key: string) {
+    const selection = decodeImageModelSelection(key)
+    const config = nimiImageConfigs().find(item => item.id === (selection?.modelId ?? key))
+    return config && selection ? { ...config, paramOverrides: selection.paramOverrides } : config ?? null
+  }
+  override async addConfig() { editInNimi() }
+  override async updateConfig() { editInNimi() }
+  override async deleteConfig() { editInNimi() }
+  override async exportData() { return [] }
+  override async validateData(data: unknown) { return Array.isArray(data) && data.length === 0 }
+  override async importData(data: unknown) { if (!await this.validateData(data)) editInNimi() }
+}
+
 export function createImageModelManager(
   storageProvider: IStorageProvider,
   registry: IImageAdapterRegistry
 ): ImageModelManager {
-  return new ImageModelManager(storageProvider, registry)
+  return isPromptOptimizerNimi() ? new NimiImageModelManager(storageProvider, registry) : new ImageModelManager(storageProvider, registry)
 }

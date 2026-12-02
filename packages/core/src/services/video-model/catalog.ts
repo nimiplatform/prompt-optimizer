@@ -1,3 +1,4 @@
+import { nimiVideoSpecs } from '../nimi/video'
 import type { VideoCapabilities, VideoCostEstimate, VideoModelSpec, VideoParamDefinition, VideoParams, VideoProviderId } from '../video/types'
 
 export const SEEDANCE_MODEL = 'doubao-seedance-2-0-fast-260128'
@@ -23,6 +24,7 @@ export interface VideoProviderSpec {
   defaultModelId: string
 }
 export const VIDEO_PROVIDERS: Readonly<Record<VideoProviderId, VideoProviderSpec>> = {
+  nimi: { id: 'nimi', labelKey: 'video.providers.nimi', defaultBaseURL: '', currency: 'USD', apiKeyUrl: '', envKeys: [], defaultModelId: '' },
   ark: {
     id: 'ark', labelKey: 'video.providers.ark', defaultBaseURL: ARK_VIDEO_BASE_URL, currency: 'CNY',
     apiKeyUrl: 'https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey',
@@ -169,13 +171,17 @@ export const VIDEO_MODEL_SPECS: readonly VideoModelSpec[] = [
   hailuo('minimax-intl', 'MiniMax-Hailuo-02', 'Hailuo 02', true, true, { '512P/6': .10, '512P/10': .15, ...hailuo23USD }),
 ]
 export const getVideoModelSpec = (modelId: string, providerId?: VideoProviderId) =>
-  VIDEO_MODEL_SPECS.find(spec => spec.id === modelId && (!providerId || spec.providerId === providerId))
+  providerId === 'nimi' ? nimiVideoSpecs().find(spec => spec.id === modelId) : VIDEO_MODEL_SPECS.find(spec => spec.id === modelId && (!providerId || spec.providerId === providerId))
 export const listVideoModelPresets = (providerId: VideoProviderId, retainedModelId?: string) =>
-  VIDEO_MODEL_SPECS.filter(spec => spec.providerId === providerId && (!spec.legacy || spec.id === retainedModelId))
+  providerId === 'nimi' ? nimiVideoSpecs() : VIDEO_MODEL_SPECS.filter(spec => spec.providerId === providerId && (!spec.legacy || spec.id === retainedModelId))
 
 type VideoModelEndpoint = { providerId: VideoProviderId; baseURL: string; modelId: string; customModel?: string }
 export function resolveVideoConfigModel<T extends VideoModelEndpoint>(config: T, modelId: string): T | undefined {
   if (modelId === config.modelId) return config
+  if (config.providerId === 'nimi') {
+    const spec = getVideoModelSpec(modelId, 'nimi')
+    return spec ? { ...config, modelId, name: spec.name } : undefined
+  }
   const spec = getVideoModelSpec(modelId, config.providerId)
   if (!spec || spec.legacy || config.customModel || !isOfficialVideoBaseURL(config.providerId, config.baseURL)) return undefined
   return { ...config, modelId }

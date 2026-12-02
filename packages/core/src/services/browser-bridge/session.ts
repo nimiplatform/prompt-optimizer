@@ -13,6 +13,7 @@ export interface BrowserProductOperations {
 }
 
 export interface BrowserBridgeHost {
+  accessLifetime?: () => AbortSignal
   setProductOperations(operations: BrowserProductOperations | undefined): void
   contextId(): Promise<string>
   open(source: ComparisonExecutionSource, access: BrowserAccess, contextId: string): BrowserSourceSession
@@ -78,10 +79,11 @@ function runOwner(id: string) {
   return { id, acquire, isGone, async release() { await ready; release?.() } }
 }
 
-export function createBrowserBridgeHost({ storage: inputStorage }: { storage: IStorageProvider }): BrowserBridgeHost {
+export function createBrowserBridgeHost({ storage: inputStorage, accessLifetime }: { storage: IStorageProvider; accessLifetime?: () => AbortSignal }): BrowserBridgeHost {
   const storage = browserStorage(inputStorage)
   let operations: BrowserProductOperations | undefined
   return {
+    accessLifetime,
     setProductOperations(value) { operations = value },
     async contextId() {
       let identity = await storage.getItem(CONTEXT_KEY)

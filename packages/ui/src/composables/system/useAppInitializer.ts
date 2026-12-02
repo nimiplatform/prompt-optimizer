@@ -2,6 +2,9 @@ import { ref, shallowRef, onMounted, type Ref } from 'vue'
 
 import {
   StorageFactory,
+  NimiWorkspaceStorage,
+  NimiImageStorage,
+  isPromptOptimizerNimi,
   DexieStorageProvider,
   createBrowserBridgeHost,
   STARTUP_REPAIR_REPORT_PREFERENCE_KEY,
@@ -59,6 +62,7 @@ import {
   type ContextMode,
   DEFAULT_CONTEXT_MODE
 } from '@prompt-optimizer/core';
+import { initializeNimiBackupPreferences } from '../../utils/nimi-backup-preferences'
 import type { AppServices } from '../../types/services';
 import { scheduleImageStorageGc } from '../../stores/session/imageStorageMaintenance'
 import {
@@ -145,7 +149,7 @@ export function useAppInitializer(): {
       let favoriteImageStorageService: IImageStorageService | undefined;
       let textAdapterRegistryInstance: ITextAdapterRegistry | undefined;
 
-      if (isRunningInElectron()) {
+      if (!isPromptOptimizerNimi() && isRunningInElectron()) {
         console.log('[AppInitializer] Electron environment detected; waiting for API readiness...');
         
         // 等待 Electron API 完全就绪
@@ -274,7 +278,9 @@ export function useAppInitializer(): {
       } else {
         console.log('[AppInitializer] Web environment detected; initializing full service set...');
         // 在Web环境中，我们创建一套完整的、真实的服务
-        const storageProvider = StorageFactory.create('dexie');
+        const nimi = isPromptOptimizerNimi()
+        const storageProvider = nimi ? new NimiWorkspaceStorage() : StorageFactory.create('dexie');
+        if (nimi) await initializeNimiBackupPreferences()
         const stage1StartupRepairReport = await runStorageStartupSafetyCheck(storageProvider)
         await writeStartupRepairReport(storageProvider, stage1StartupRepairReport)
 
@@ -296,8 +302,8 @@ export function useAppInitializer(): {
         const imageModelManagerInstance = createImageModelManager(storageProvider, imageAdapterRegistry);
 
         // 🆕 创建图像存储服务（独立 IndexedDB 数据库）
-        console.log('[AppInitializer] Initializing image storage service...');
-        imageStorageService = createImageStorageService({
+        const openImages = nimi ? (config: Parameters<typeof createImageStorageService>[0]) => new NimiImageStorage(config ?? {}) : createImageStorageService;
+        imageStorageService = openImages({
           maxCacheSize: 50 * 1024 * 1024,  // 50 MB
           maxAge: 7 * 24 * 60 * 60 * 1000,  // 7 天
           maxCount: 100,                     // 最多 100 张
@@ -306,7 +312,7 @@ export function useAppInitializer(): {
         });
 
         // 收藏快照图像存储（独立数据库，避免与 session 图片清理策略耦合）
-        favoriteImageStorageService = createImageStorageService({
+        favoriteImageStorageService = openImages({
           maxCacheSize: 200 * 1024 * 1024,      // 200 MB
           maxAge: undefined,
           maxCount: 1000,
@@ -419,7 +425,7 @@ export function useAppInitializer(): {
 
         // Explicit opt-in for both development and an installed private preview.
         // Ordinary web/desktop/extension builds do not enable these presets.
-        if (import.meta.env.VITE_WORKSPACE_PREVIEW === '1' && /^https?:$/.test(window.location.protocol)) {
+        if (!nimi && import.meta.env.VITE_WORKSPACE_PREVIEW === '1' && /^https?:$/.test(window.location.protocol)) {
           try {
               await modelManagerInstance.ensureInitialized()
               if (import.meta.env.DEV) {
@@ -490,8 +496,12 @@ export function useAppInitializer(): {
           console.warn('[AppInitializer] Failed to read context mode; using default value:', err);
         }
 
-        const browserBridge = ['http:', 'https:'].includes(window.location.protocol) && storageProvider instanceof DexieStorageProvider
-          ? createBrowserBridgeHost({ storage: storageProvider }) : undefined;
+        const browserBridge = storageProvider instanceof NimiWorkspaceStorage
+          ? window.location.protocol === 'https:' ? createBrowserBridgeHost({
+            storage: storageProvider, accessLifetime: () => storageProvider.scope().signal,
+          }) : undefined
+          : ['http:', 'https:'].includes(window.location.protocol) && storageProvider instanceof DexieStorageProvider
+            ? createBrowserBridgeHost({ storage: storageProvider }) : undefined;
 
         // 将所有服务实例赋值给 services.value
         services.value = {

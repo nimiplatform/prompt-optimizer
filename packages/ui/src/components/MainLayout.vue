@@ -52,6 +52,8 @@
         </NFlex>
       </NLayoutHeader>
 
+      <slot name="connection" />
+
       <!-- 主要内容区域 - 严格控制在剩余空间内 -->
       <NLayoutContent has-sider
         style="flex: 1; min-height: 0; overflow: hidden;"

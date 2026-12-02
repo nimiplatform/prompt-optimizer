@@ -6,7 +6,9 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3'
-import { getEnvVar } from '@prompt-optimizer/core'
+import { getEnvVar, isPromptOptimizerNimi } from '@prompt-optimizer/core'
+
+import { nimiBackup, type GoogleAccessTokenEntry } from './nimi-backup-preferences'
 
 export type RemoteBackupProviderKind =
   | 'google-drive'
@@ -196,11 +198,6 @@ const S3_DOWNLOAD_RETRY_ATTEMPTS = 3
 const S3_DOWNLOAD_RETRY_BASE_DELAY_MS = 500
 const GOOGLE_ACCESS_TOKEN_DEFAULT_EXPIRES_IN_SECONDS = 3600
 
-type GoogleAccessTokenEntry = {
-  accessToken: string
-  expiresAt: number
-}
-
 type GoogleDriveFileMetadata = {
   id: string
   mimeType?: string
@@ -244,6 +241,10 @@ const toGoogleAccessTokenEntry = (
 }
 
 const readGoogleAccessToken = (clientId: string): GoogleAccessTokenEntry | null => {
+  if (isPromptOptimizerNimi()) {
+    nimiBackup?.store.assertCurrentView()
+    return nimiBackup?.tokens.get(clientId) ?? null
+  }
   const fallback = googleAccessTokenFallback.get(clientId)
   if (fallback) return fallback
   try {
@@ -283,7 +284,7 @@ export const isGoogleDriveRemoteBackupAuthorized = (): boolean =>
   getGoogleDriveAuthorizationState() === 'ready'
 
 export const isGoogleDriveAuthorizationPersistent = (): boolean =>
-  !googleAccessTokenFallback.has(resolveGoogleDriveClientId())
+  !isPromptOptimizerNimi() && !googleAccessTokenFallback.has(resolveGoogleDriveClientId())
 
 const nowIsoForFileName = (): string =>
   new Date().toISOString().replace(/[:.]/g, '-')
@@ -539,6 +540,10 @@ export const switchRemoteBackupProvider = (
 export const loadRemoteBackupSettings = (
   runtime: RemoteBackupRuntime,
 ): RemoteBackupSettings => {
+  if (isPromptOptimizerNimi()) {
+    nimiBackup?.store.assertCurrentView()
+    return normalizeRemoteBackupSettings(nimiBackup?.settings ? JSON.parse(nimiBackup.settings) : null, runtime)
+  }
   if (typeof window === 'undefined') {
     return createDefaultRemoteBackupSettings(runtime)
   }
@@ -551,7 +556,14 @@ export const loadRemoteBackupSettings = (
   }
 }
 
-export const saveRemoteBackupSettings = (settings: RemoteBackupSettings): void => {
+export const saveRemoteBackupSettings = (settings: RemoteBackupSettings): void | Promise<void> => {
+  if (isPromptOptimizerNimi()) {
+    const backup = nimiBackup
+    if (!backup) throw new Error('Open Prompt Optimizer from Nimi to save backup settings.')
+    backup.store.scope()
+    const serialized = JSON.stringify(rememberRemoteBackupProvider(settings))
+    return backup.store.setItem('connections', serialized).then(() => { backup.settings = serialized })
+  }
   if (typeof window === 'undefined') return
   window.localStorage.setItem(REMOTE_BACKUP_SETTINGS_KEY, JSON.stringify(rememberRemoteBackupProvider(settings)))
 }
@@ -865,8 +877,14 @@ class GoogleDriveRemoteObjectStore extends BaseRemoteObjectStore {
     const clientId = resolveGoogleDriveClientId()
     if (!clientId) throw new Error('Google Drive OAuth client is not configured')
     await loadGoogleIdentityScript()
+    const backup = isPromptOptimizerNimi() ? nimiBackup : undefined
+    const scope = backup?.store.scope()
     const entry = await requestGoogleAccessToken(clientId)
-    saveGoogleAccessToken(clientId, entry)
+    scope?.signal.throwIfAborted()
+    if (isPromptOptimizerNimi()) {
+      if (!backup || nimiBackup !== backup) throw new Error('Connect to Nimi to authorize this backup.')
+      backup.tokens.set(clientId, entry)
+    } else saveGoogleAccessToken(clientId, entry)
     // An explicit authorization can select a different account.
     this.rootFolderId = null
     this.pathIdCache.clear()

@@ -14,6 +14,7 @@ export function connectBrowserPage(host: BrowserBridgeHost, authorization: PageA
   changed: (state: 'connecting' | 'connected' | 'disconnected', error?: string) => void) {
   let socket: WebSocket | undefined
   let session: BrowserSourceSession | undefined
+  let lifetime: AbortSignal | undefined
   let stopped = false
   let authorizedSourceId: string | undefined
   let chain = Promise.resolve()
@@ -27,6 +28,7 @@ export function connectBrowserPage(host: BrowserBridgeHost, authorization: PageA
     session = undefined
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'revoke' }))
     socket?.close()
+    lifetime?.removeEventListener('abort', close)
     window.removeEventListener('pagehide', close)
     changed('disconnected')
   }
@@ -85,6 +87,11 @@ export function connectBrowserPage(host: BrowserBridgeHost, authorization: PageA
   const deadline = setTimeout(() => fail('BRIDGE_CONNECT_FAILED'), 8_000)
   changed('connecting')
   if (window.top !== window.self) { fail('AUTHORIZATION_TOP_LEVEL_REQUIRED'); return { close } }
+  try {
+    lifetime = host.accessLifetime?.()
+    lifetime?.throwIfAborted()
+    lifetime?.addEventListener('abort', close, { once: true })
+  } catch { fail('CONNECTION_CLOSED'); return { close } }
   window.addEventListener('pagehide', close)
   void host.contextId().then(contextId => {
     if (stopped) return

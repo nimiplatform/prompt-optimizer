@@ -194,7 +194,7 @@ function canUseBrowserCanvasConversion(): boolean {
   )
 }
 
-async function renderBitmapToBlob(
+export async function renderBitmapToBlob(
   bitmap: ImageBitmap,
   width: number,
   height: number,

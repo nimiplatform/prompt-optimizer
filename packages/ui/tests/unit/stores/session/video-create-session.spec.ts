@@ -1,3 +1,4 @@
+import * as core from '@prompt-optimizer/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryStorageProvider, PreferenceService, WorkspaceSessionTransfer, defaultVideoConfig, summarizeVideoModel, MAX_VIDEO_SUBMIT_SNAPSHOT_BYTES, SEEDANCE_FLAGSHIP, SEEDANCE_MODEL, VIDEO_MODEL_PREFERENCE, videoRunKey, type IImageStorageService, type VideoCreateSessionState } from '@prompt-optimizer/core'
 import { createTestPinia } from '../../../utils/pinia-test-helpers'
@@ -128,6 +129,30 @@ describe('video-create session', () => {
     expect(restored.activeFor('a')).toMatchObject({ status: 'unknown', prompt: 'Original request' })
     expect(restored.activeFor('b')).toBeUndefined()
     expect(restored.state.runs[0]).toMatchObject({ source: 'workspace', status: 'succeeded', usage: { outputTokens: 0, totalTokens: 12 } })
+  })
+
+  it('looks up an interrupted Nimi submission after restart without creating another video', async () => {
+    const storage = new MemoryStorageProvider()
+    const ctx = createWindow(storage)
+    const store = useVideoCreateSession(ctx.pinia)
+    await store.restoreSession()
+    const draft = store.prepareRun(ark, 'a', 'A single flower opens.')
+    const submitted = vi.fn().mockRejectedValue(new Error('Connection closed'))
+    const lookup = vi.fn().mockResolvedValue({ id: 'original-job', status: 'running' })
+    const service = core.createVideoService(ctx.preferences)
+    vi.spyOn(core, 'createVideoService').mockReturnValue({ ...service, create: submitted, lookupSubmission: lookup })
+    await store.submit({ ...draft, providerId: 'nimi', clientSubmissionId: draft.localId })
+    expect(submitted.mock.calls[0][0].clientSubmissionId).toBe(draft.localId)
+
+    const reopened = useVideoCreateSession(createWindow(storage).pinia)
+    await reopened.restoreSession()
+    const run = reopened.activeFor('a')!
+    expect(run.status).toBe('unknown')
+    await reopened.refresh(run)
+    expect(lookup).toHaveBeenCalledWith(draft.localId)
+    expect(submitted).toHaveBeenCalledTimes(1)
+    expect(run).toMatchObject({ id: 'original-job', status: 'running' })
+    expect(run.error).toBeUndefined()
   })
 
   it('saves the first draft without reporting a cross-window conflict', async () => {

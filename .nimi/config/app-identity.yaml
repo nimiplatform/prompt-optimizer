@@ -1,0 +1,8 @@
+app_id: io.github.nimiplatform.prompt-optimizer
+display_name: Prompt Optimizer
+version: 2.17.3
+npm_package_name: prompt-optimizer
+cargo_package_name: prompt-optimizer-shell
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.prompt-optimizer
+package_author: linshenkx and Prompt Optimizer contributors, with Nimi adaptation by Nimi contributors
+identity_role: scaffold-generated-authoring-input
