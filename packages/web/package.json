@@ -17,7 +17,7 @@
   "dependencies": {
     "@prompt-optimizer/ui": "workspace:*",
     "vue": "^3.5.31",
-    "@nimiplatform/kit": "^0.24.0-rc.31",
+    "@nimiplatform/kit": "^0.24.0-rc.32",
     "@prompt-optimizer/core": "workspace:*",
     "naive-ui": "2.44.1",
     "vue-i18n": "11.4.14"
@@ -29,7 +29,7 @@
     "vite-plugin-pwa": "2.0.0",
     "vitest": "^4.1.12",
     "workbox-precaching": "7.4.1",
-    "@nimiplatform/app-tools": "^0.16.0-rc.36",
+    "@nimiplatform/app-tools": "^0.16.0-rc.37",
     "@types/node": "^24.13.4",
     "vue-tsc": "^3.2.6"
   }

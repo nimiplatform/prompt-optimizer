@@ -10,6 +10,7 @@ const { readModels, saveDrafts } = vi.hoisted(() => ({
 vi.mock('@prompt-optimizer/core', () => ({ refreshPromptOptimizerNimiModels: readModels }))
 vi.mock('../../nimi/ModelSettings.vue', () => ({ default: {} }))
 vi.mock('@prompt-optimizer/ui', () => ({
+  runtimeAvailableKey: Symbol('runtimeAvailable'),
   PromptOptimizerApp: defineComponent({
     setup(_, { expose }) {
       expose({ saveDrafts })
