@@ -1,26 +1,28 @@
-# Prompt Optimizer 提示词优化器
+# Prompt Optimizer
 
-把一句想法改成可重复测试的提示词。你可以让不同模型回答同一道题，并排比较结果，也可以在图像和视频工作区编写提示词，生成作品后再调整措辞。
+Turn a rough idea into a prompt you can test again. Compare how different models handle the same task, or write a visual prompt, generate an image or video, and revise it after seeing the result.
 
-## 做第一次对比
+## Make your first comparison
 
-1. 从 Nimi Home 打开应用。使用网页版时，登录 Nimi，按页面提示连接主电脑，并在 Home 中确认首次连接请求。
-2. 打开「模型连接」，选择文本模型。若主电脑已准备好本机模型，可点「应用当前本机模型」。要生成图片或视频，另选支持该任务的模型。可选模型和费用取决于你配置的服务。
-3. 在用户提示词工作区输入「请帮我写一封邀请邻居参加周末读书会的短信」。选择优化模板，开始优化，再读一遍生成的草稿。
-4. 用同一模型分别测试原稿和改稿，比较邀请是否清楚交代了时间、地点和回复方式。要比较模型，进入竞技场，保持提示词一致，让各列使用不同的可用模型。用收藏保存想要复用的版本。
+1. Open Prompt Optimizer from Nimi Home. On the web, sign in to Nimi, connect to your main computer, and approve the initial connection request in Home when prompted.
+2. Open Model Connections and choose a text model. If your primary computer has a local model ready, select **Use current local model**. To generate images or videos, choose a model for that task as well. Model availability and charges depend on the services you have configured.
+3. In the user prompt workspace, enter “Write a text inviting my neighbors to a book club this weekend.” Pick an optimization template, start the rewrite, and read the resulting draft.
+4. Test the original and revised prompts with the same model. Which invitation makes it easier to tell when to come, where to go, and how to reply? To compare models, open Arena, keep the prompt fixed, and choose a different available model in each column. Save a version you want to reuse to Favorites.
 
-## 图像与视频
+## Work with images and video
 
-先写清主体、场景和希望发生的动作，再优化提示词或直接生成。图像工作区可使用参考图。可用输入、画幅和视频时长由所选模型决定。媒体生成可能需要比改写文字更久的时间。
+Describe the subject, scene, and action. Refine your prompt or use it to generate a result. The image workspace also accepts reference images. Supported inputs, aspect ratios, and video lengths depend on your chosen model. Media generation can take longer than a text rewrite.
 
-## 草稿、历史与备份
+## Drafts, history, and backups
 
-工作区记录、历史、收藏和生成的媒体通过 Nimi 保存在主电脑上，按 Nimi 账号及应用存储空间区分。网页版连接主电脑后即可读取这些数据。临时掉线时可以在当前页面继续编辑草稿，重连后再保存或运行。桌面开发注册、导入安装包和不同应用来源可能使用不同的存储空间。更换账号、主电脑或安装来源前，可在「数据管理」中选择要保存的内容，下载备份文件。想保留的成片请另行下载。
+If your browser loses its connection, you can keep editing the draft on the open page. Reconnect before closing the page to save your edits or run a model.
 
-优化、评估或生成时，提示词、相关上下文和所选参考素材会经 Nimi 交给本次所选模型处理。使用云端模型时，这些内容会发送给相应服务。如果用链接反推视频提示词，应用会从该网址读取视频，再将素材交给所选模型。浏览或搜索 Prompt Garden 会访问上游提示词库。使用云端备份会将所选数据发送至你配置的存储服务。备份导入码可能包含存储访问凭据，请只交给可信的人。
+Nimi stores workspace records, history, favorites, and generated media on your main computer, in storage scoped to your account and app. The web app needs a connection to that computer to read them. A desktop development registration, an imported installation, and different app sources may each use a separate storage space. Before changing accounts, computers, or installation sources, select what to include in Data Management and download a backup. Download finished videos you want to keep separately.
 
-如已自行配置上游 MCP 工具，可通过配对链接向网页版申请读取或操作工作区。核对页面显示的权限后再授权。关闭页面或断开 Nimi 连接会结束授权。
+Optimizing, evaluating, or generating sends the prompt, relevant context, and selected reference material through Nimi to the chosen model. A cloud model sends this material to its service. When you use a video URL to derive a prompt, the app fetches the video from that address before sending it to the chosen model. Browsing or searching Prompt Garden contacts the upstream prompt library. Optional cloud backups upload the data you choose to your configured storage service. A backup import code may contain storage credentials. Share it only with someone you trust.
 
-## 开源与帮助
+If you run the upstream MCP tool yourself, its pairing link can request access to the web workspace. Review the requested permissions before approving. Closing the page or disconnecting from Nimi ends that connection.
 
-Prompt Optimizer 由 linshenkx 和上游贡献者开发，本 Nimi 版本沿用 GNU Affero General Public License v3.0。使用问题可在适配仓库反馈。[上游项目](https://github.com/linshenkx/prompt-optimizer) · [Nimi 版本源代码](https://github.com/nimiplatform/prompt-optimizer/tree/nimi) · [问题反馈](https://github.com/nimiplatform/prompt-optimizer/issues)
+## Source and support
+
+Prompt Optimizer was created by linshenkx and the upstream contributors. This Nimi edition retains the GNU Affero General Public License v3.0. Report issues with the integration in the Nimi fork. [Upstream project](https://github.com/linshenkx/prompt-optimizer) · [Nimi source code](https://github.com/nimiplatform/prompt-optimizer/tree/nimi) · [Issue tracker](https://github.com/nimiplatform/prompt-optimizer/issues)
