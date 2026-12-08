@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session'
+import type { NimiAppScope } from '@nimiplatform/app-shell'
 import { NimiWorkspaceStorage } from '../../../src/services/nimi/storage'
 import { NimiImageStorage } from '../../../src/services/nimi/image-storage'
 import { readPromptOptimizerVideoAsset, nimiVideoService } from '../../../src/services/nimi/video'
