@@ -15,9 +15,10 @@
     "typecheck:nimi": "vue-tsc --noEmit -p tsconfig.nimi.json"
   },
   "dependencies": {
+    "@nimiplatform/app-shell": "^0.24.0-rc.32",
+    "@nimiplatform/sdk": "^0.24.0-rc.20",
     "@prompt-optimizer/ui": "workspace:*",
     "vue": "^3.5.31",
-    "@nimiplatform/kit": "^0.24.0-rc.32",
     "@prompt-optimizer/core": "workspace:*",
     "naive-ui": "2.44.1",
     "vue-i18n": "11.4.14"

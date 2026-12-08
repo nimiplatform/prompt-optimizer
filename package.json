@@ -114,7 +114,7 @@
     ]
   },
   "dependencies": {
-    "@nimiplatform/sdk": "^0.24.0-rc.20",
-    "@nimiplatform/kit": "^0.24.0-rc.32"
+    "@nimiplatform/app-shell": "^0.24.0-rc.32",
+    "@nimiplatform/sdk": "^0.24.0-rc.20"
   }
 }
