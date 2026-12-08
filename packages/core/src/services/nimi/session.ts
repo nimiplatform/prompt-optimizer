@@ -40,14 +40,10 @@ export async function refreshPromptOptimizerNimiModels(): Promise<readonly NimiA
     ...(root.records ?? []).map(record => record.slotId),
     ...(rootSlotId ? [rootSlotId] : []),
   ])]
-  const entries = slotIds.length
-    ? await Promise.all(slotIds.map(async slotId => ({
-        slotId,
-        snapshot: slotId === rootSlotId ? root : await scope.client.aiConfig.get({ slotId }),
-      })))
-    : root.effectiveSelections.length
-      ? [{ slotId: 'main', snapshot: root }]
-      : []
+  const entries = await Promise.all(slotIds.map(async slotId => ({
+    slotId,
+    snapshot: slotId === rootSlotId ? root : await scope.client.aiConfig.get({ slotId }),
+  })))
   scope.signal.throwIfAborted()
   if (sequence !== refreshSequence) return
   catalog = { scope, entries }
