@@ -1,4 +1,4 @@
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session'
+import type { NimiAppScope } from '@nimiplatform/app-shell'
 import type { NimiLocalAppScenarioArtifact } from '@nimiplatform/sdk/app'
 
 export function decodeBase64(value: string): Uint8Array {

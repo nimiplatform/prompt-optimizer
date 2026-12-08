@@ -51,7 +51,7 @@ export const nimiVideoService: VideoService = {
   async saveConfig() { editInNimi() }, async setEnabled() { editInNimi() }, async removeConfig() { editInNimi() },
   async testConnection(id) {
     const scope = requireNimiScope()
-    const snapshot = await scope.client.aiConfig.get({ configRef: id })
+    const snapshot = await scope.client.aiConfig.get({ slotId: id })
     scope.signal.throwIfAborted()
     const slot = snapshot.effectiveSelections.find(selection => selection.capabilityContract === 'video.generate')
     if (slot?.state !== 'ready') throw new Error(slot?.reasons.join(', ') || 'Configure video generation in Nimi.')
@@ -65,23 +65,25 @@ export const nimiVideoService: VideoService = {
     const compatibility = checkVideoInputCompatibility(spec, mode, input.references)
     if (!compatibility.compatible) throw new Error(compatibility.reasonKey)
     type VideoSpec = Extract<NimiLocalAppScenarioJobSpec, { type: 'video-generate' }>
-    const content: Array<VideoSpec['content'][number]> = []
+    const inputs: Array<VideoSpec['inputs'][number]> = []
+    const roleMap = { first_frame: 'first_frame', last_frame: 'last_frame', reference_image: 'reference' } as const
     for (const reference of input.references) {
-      const role = { first_frame: 'first-frame', last_frame: 'last-frame', reference_image: 'reference-image' } as const
       const match = /^data:([^;,]+);base64,(.+)$/s.exec(reference.url)
       if (match) {
         scope.signal.throwIfAborted()
         const { artifactId } = await scope.client.ai.artifacts.upload({ mimeType: imageMime(match[1]), bytes: decodeBase64(match[2]) })
-        content.push({ type: 'artifact-ref', role: role[reference.role], artifactId })
-      } else content.push({ type: 'image-url', role: role[reference.role], url: reference.url })
+        inputs.push({ role: roleMap[reference.role], ref: { artifactId }, mediaKind: 'image' })
+      } else {
+        inputs.push({ role: roleMap[reference.role], ref: { httpsUrl: reference.url }, mediaKind: 'image' })
+      }
     }
     scope.signal.throwIfAborted()
     const { job } = await scope.client.ai.scenarioJobs.submit({
-      type: 'video-generate', prompt: input.prompt, negativePrompt: '', content,
-      mode: mode === 'text2video' ? 't2v' : mode === 'references' ? 'i2v-reference' : content.length === 2 ? 'i2v-first-last' : 'i2v-first-frame',
+      type: 'video-generate', prompt: input.prompt, negativePrompt: '', inputs,
+      mode: mode === 'text2video' ? 't2v' : mode === 'references' ? 'i2v-reference' : inputs.length === 2 ? 'i2v-first-last' : 'i2v-first-frame',
       options: { resolution: String(input.params.resolution ?? ''), ratio: String(input.params.ratio ?? ''),
-        ...(typeof input.params.duration === 'number' && { durationSec: input.params.duration }) },
-    }, { configRef: config.id, ...(input.clientSubmissionId && { clientSubmissionId: input.clientSubmissionId }) })
+        ...(typeof input.params.duration === 'number' && { durationSeconds: input.params.duration }) },
+    }, { selection: { slotId: config.id }, ...(input.clientSubmissionId && { clientSubmissionId: input.clientSubmissionId }) })
     scope.signal.throwIfAborted()
     // A submitted/queued Runtime job legitimately has not dispatched to its
     // provider yet. Its stable ID is needed for every later status lookup.

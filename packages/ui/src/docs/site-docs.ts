@@ -307,7 +307,7 @@ export const getSiteDoc = (topic: DocHelpTopic, rawLocale?: string): ParsedSiteD
     summaryMarkdown,
     bodyMarkdown,
     hasDetails,
-    url: guide ? `https://github.com/nimiplatform/prompt-optimizer/blob/nimi/NIMI_APP.${locale}.md` : getSiteDocUrl(topic, rawLocale),
+    url: guide ? `https://github.com/nimiplatform/prompt-optimizer/blob/nimi/${locale === 'en' ? 'NIMI_APP.md' : `NIMI_APP.${locale}.md`}` : getSiteDocUrl(topic, rawLocale),
   }
 }
 

@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue({ template: { compilerOptions: { isCustomElement: (tag: string) => tag.startsWith('nimi-') } } })],
   test: {
     // 全局超时设置为5秒
     testTimeout: 5000,

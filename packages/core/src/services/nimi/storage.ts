@@ -1,4 +1,4 @@
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session'
+import type { NimiAppScope } from '@nimiplatform/app-shell'
 import type { NimiLocalAppAssetReadResult } from '@nimiplatform/sdk/app'
 import type { IStorageProvider } from '../storage/types'
 import type { ComparisonTransaction } from '../text-comparison/repository'

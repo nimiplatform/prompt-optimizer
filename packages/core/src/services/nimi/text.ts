@@ -1,5 +1,11 @@
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session'
-import type { NimiLocalAppTextMessage, NimiLocalAppTextTurnInput, NimiLocalAppTextTurnItem, NimiLocalAppTextPart, NimiLocalAppFunctionTool } from '@nimiplatform/sdk/app'
+import type { NimiAppScope } from '@nimiplatform/app-shell'
+import type {
+  NimiLocalAppFunctionTool,
+  NimiLocalAppTextMessage,
+  NimiLocalAppTextPart,
+  NimiLocalAppTextTurnItem,
+  NimiLocalAppTextTurnSpecInput,
+} from '@nimiplatform/sdk/app'
 import type { ITextProviderAdapter, TextModel, Message, ToolDefinition, ToolCall, LLMResponse, StreamHandlers, ImageUnderstandingRequest, VideoUnderstandingRequest } from '../llm/types'
 import type { TextModelConfig } from '../model/types'
 import { nimiConfigurations, requireNimiScope } from './session'
@@ -50,7 +56,7 @@ function projectMessages(messages: Message[]): NimiLocalAppTextMessage[] {
   })
 }
 
-function textInput(config: TextModelConfig, messages: readonly NimiLocalAppTextMessage[], tools?: ToolDefinition[]): NimiLocalAppTextTurnInput {
+function textSpec(config: TextModelConfig, messages: readonly NimiLocalAppTextMessage[], tools?: ToolDefinition[]): NimiLocalAppTextTurnSpecInput {
   const parameters = config.paramOverrides ?? {}
   const aliases: Record<string, string> = { top_p: 'topP', top_k: 'topK', max_tokens: 'maxTokens', presence_penalty: 'presencePenalty', frequency_penalty: 'frequencyPenalty' }
   const values: Record<string, unknown> = {}
@@ -62,12 +68,18 @@ function textInput(config: TextModelConfig, messages: readonly NimiLocalAppTextM
     values[name] = value
   }
   return {
-    ...values, configuration: { configRef: config.modelMeta.id }, messages,
+    ...values,
+    messages,
     ...(tools?.length && { tools: tools.map(({ function: fn }): NimiLocalAppFunctionTool => ({
       type: 'function', name: fn.name, ...(fn.description && { description: fn.description }),
       inputSchema: (fn.parameters ?? { type: 'object', properties: {} }) as NimiLocalAppFunctionTool['inputSchema'],
     })) }),
   }
+}
+
+function slotSelection(config: TextModelConfig) {
+  const slotId = config.modelMeta.id || config.modelId || config.id
+  return slotId ? { slotId } : undefined
 }
 
 function toolCall(id: string, name: string, args: unknown): ToolCall {
@@ -83,9 +95,12 @@ function usage(value: { promptTokens?: number; completionTokens?: number; totalT
     cachedInputTokens: value.cachedInputTokens ?? null, totalTokens: value.totalTokens ?? null } : undefined
 }
 
-async function execute(scope: NimiAppScope, input: NimiLocalAppTextTurnInput): Promise<LLMResponse> {
+async function execute(scope: NimiAppScope, spec: NimiLocalAppTextTurnSpecInput, selection?: { readonly slotId: string }): Promise<LLMResponse> {
   scope.signal.throwIfAborted()
-  const { output } = await scope.client.ai.scenario.execute({ type: 'text-generate', ...input }, { signal: scope.signal })
+  const { output } = await scope.client.ai.scenario.execute(
+    { type: 'text-generate', ...spec },
+    { signal: scope.signal, ...(selection ? { selection } : {}) },
+  )
   scope.signal.throwIfAborted()
   if (output.type !== 'text-generate') throw new Error('Nimi returned a different result type.')
   checkFinish(output.finishReason)
@@ -98,10 +113,18 @@ async function execute(scope: NimiAppScope, input: NimiLocalAppTextTurnInput): P
   return response
 }
 
-async function stream(scope: NimiAppScope, input: NimiLocalAppTextTurnInput, callbacks: StreamHandlers) {
+async function stream(
+  scope: NimiAppScope,
+  spec: NimiLocalAppTextTurnSpecInput,
+  selection: { readonly slotId: string } | undefined,
+  callbacks: StreamHandlers,
+) {
   const signal = callbacks.signal ? AbortSignal.any([scope.signal, callbacks.signal]) : scope.signal
   signal.throwIfAborted()
-  const events = await scope.client.ai.text.streamTurn(input)
+  const events = await scope.client.ai.text.streamTurn({
+    ...spec,
+    ...(selection ? { selection } : {}),
+  })
   const cancel = () => { void events.cancel().catch(() => {}) }
   signal.addEventListener('abort', cancel, { once: true })
   try {
@@ -131,7 +154,7 @@ async function stream(scope: NimiAppScope, input: NimiLocalAppTextTurnInput, cal
   } finally { signal.removeEventListener('abort', cancel) }
 }
 
-async function imageInput(scope: NimiAppScope, request: ImageUnderstandingRequest, config: TextModelConfig, signal: AbortSignal) {
+async function imageInput(scope: NimiAppScope, request: ImageUnderstandingRequest, config: TextModelConfig, signal: AbortSignal): Promise<NimiLocalAppTextTurnSpecInput> {
   const parts: NimiLocalAppTextPart[] = [{ type: 'text', text: request.userPrompt }]
   for (const image of request.images) {
     signal.throwIfAborted()
@@ -143,8 +166,10 @@ async function imageInput(scope: NimiAppScope, request: ImageUnderstandingReques
   const messages: NimiLocalAppTextMessage[] = []
   if (request.systemPrompt) messages.push({ role: 'system', text: request.systemPrompt })
   messages.push({ role: 'user', text: '', parts })
-  return { ...textInput({ ...config, paramOverrides: { ...config.paramOverrides, ...request.paramOverrides } }, messages),
-    ...(request.responseMimeType === 'application/json' && { responseFormat: { type: 'json-object' as const } }) }
+  return {
+    ...textSpec({ ...config, paramOverrides: { ...config.paramOverrides, ...request.paramOverrides } }, messages),
+    ...(request.responseMimeType === 'application/json' && { responseFormat: { type: 'json-object' as const } }),
+  }
 }
 
 async function understandVideo(request: VideoUnderstandingRequest, config: TextModelConfig) {
@@ -164,9 +189,9 @@ async function understandVideo(request: VideoUnderstandingRequest, config: TextM
   }
   scope.signal.throwIfAborted()
   const { artifactId } = await scope.client.ai.artifacts.upload({ bytes, mimeType: 'video/mp4' })
-  return execute(scope, textInput(config, [{ role: 'user', text: '', parts: [
+  return execute(scope, textSpec(config, [{ role: 'user', text: '', parts: [
     { type: 'text', text: request.prompt }, { type: 'artifact-ref', artifactId, mediaType: 'video/mp4' },
-  ] }]))
+  ] }]), slotSelection(config))
 }
 
 export const nimiTextAdapter: ITextProviderAdapter = {
@@ -174,17 +199,17 @@ export const nimiTextAdapter: ITextProviderAdapter = {
   getModels: () => nimiTextConfigs().map(config => config.modelMeta),
   async getModelsAsync() { return this.getModels() },
   buildDefaultModel: id => model(id, id),
-  sendMessage: (messages, config) => execute(requireNimiScope(), textInput(config, projectMessages(messages))),
-  sendMessageStream: (messages, config, callbacks) => stream(requireNimiScope(), textInput(config, projectMessages(messages)), callbacks),
-  sendMessageStreamWithTools: (messages, config, tools, callbacks) => stream(requireNimiScope(), textInput(config, projectMessages(messages), tools), callbacks),
+  sendMessage: (messages, config) => execute(requireNimiScope(), textSpec(config, projectMessages(messages)), slotSelection(config)),
+  sendMessageStream: (messages, config, callbacks) => stream(requireNimiScope(), textSpec(config, projectMessages(messages)), slotSelection(config), callbacks),
+  sendMessageStreamWithTools: (messages, config, tools, callbacks) => stream(requireNimiScope(), textSpec(config, projectMessages(messages), tools), slotSelection(config), callbacks),
   sendVideoUnderstanding: understandVideo,
   async sendImageUnderstanding(request, config) {
     const scope = requireNimiScope()
-    return execute(scope, await imageInput(scope, request, config, scope.signal))
+    return execute(scope, await imageInput(scope, request, config, scope.signal), slotSelection(config))
   },
   async sendImageUnderstandingStream(request, config, callbacks) {
     const scope = requireNimiScope()
     const signal = callbacks.signal ? AbortSignal.any([scope.signal, callbacks.signal]) : scope.signal
-    await stream(scope, await imageInput(scope, request, config, signal), callbacks)
+    await stream(scope, await imageInput(scope, request, config, signal), slotSelection(config), callbacks)
   },
 }

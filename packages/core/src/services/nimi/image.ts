@@ -51,15 +51,21 @@ export const nimiImageAdapter: IImageProviderAdapter = {
     }
     scope.signal.throwIfAborted()
     const { job: submitted } = await scope.client.ai.scenarioJobs.submit({
-      type: 'image-generate', prompt: request.prompt, n: request.count,
+      type: 'image-generate', prompt: request.prompt,
+      ...(request.count !== undefined && { n: request.count }),
       negativePrompt: String(params.negativePrompt ?? ''), size: String(params.size ?? ''),
       aspectRatio: String(params.aspectRatio ?? ''), quality: String(params.quality ?? ''), style: String(params.style ?? ''),
       ...(typeof params.seed === 'number' && { seed: params.seed }),
       ...(typeof params.strength === 'number' && { strength: params.strength }),
       ...(outputFormat && { outputFormat }),
-      referenceImages: [], referenceImageArtifactId: artifactIds.length === 1 ? artifactIds[0] : '',
-      ...(artifactIds.length > 1 && { referenceImageArtifactIds: artifactIds }), mask: '', responseFormat: 'b64_json',
-    }, { configRef: config.modelId })
+      ...(artifactIds.length > 0 && {
+        inputs: artifactIds.map(artifactId => ({
+          role: 'reference' as const,
+          ref: { artifactId },
+          mediaKind: 'image' as const,
+        })),
+      }),
+    }, { selection: { slotId: config.modelId } })
     scope.signal.throwIfAborted()
     let job = submitted
     if (['submitted', 'queued', 'running'].includes(job.status)) {

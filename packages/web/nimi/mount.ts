@@ -1,18 +1,15 @@
 import { createApp, markRaw, watchEffect } from 'vue'
-import type { NimiAppSession } from '@nimiplatform/kit/core/app-session'
+import { waitForNimiShell, type NimiShellElement } from '@nimiplatform/app-shell'
 import { installPromptOptimizerNimi } from '@prompt-optimizer/core'
 import { installI18nOnly, installPinia, i18n, router } from '@prompt-optimizer/ui'
 import Workspace from './Workspace.vue'
 
-export function mountOptimizer(session: NimiAppSession, openHomeModels?: () => Promise<void>) {
-  installPromptOptimizerNimi(() => {
-    const { runtime } = session.getSnapshot()
-    return runtime.status === 'connected' ? runtime.scope : null
-  }, () => {
-    const { webView, identity } = session.getSnapshot()
-    return webView?.viewKey ?? (identity.status === 'signed-in' ? identity.viewKey : null)
+export function mountOptimizer(shell: NimiShellElement) {
+  installPromptOptimizerNimi(() => shell.scope, () => {
+    const { webView, identity } = shell.snapshot
+    return webView?.viewKey ?? (identity.status === 'signed-in' ? identity.viewKey : null) ?? shell.scope?.viewKey ?? null
   })
-  const app = createApp(Workspace, { session: markRaw(session), openHomeModels })
+  const app = createApp(Workspace, { shell: markRaw(shell) })
   installI18nOnly(app)
   installPinia(app)
   app.use(router)
@@ -26,6 +23,17 @@ export function mountOptimizer(session: NimiAppSession, openHomeModels?: () => P
     disposed = true
     unwatch()
     app.unmount()
-    session.dispose()
+  }
+}
+
+export function bootstrapNimiOptimizer() {
+  const controller = new AbortController()
+  let unmount: (() => void) | undefined
+  void waitForNimiShell({ signal: controller.signal }).then((shell) => {
+    if (!controller.signal.aborted) unmount = mountOptimizer(shell)
+  }).catch(() => {})
+  return () => {
+    controller.abort()
+    unmount?.()
   }
 }
