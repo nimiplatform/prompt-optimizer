@@ -71,7 +71,7 @@ export const nimiVideoService: VideoService = {
       const match = /^data:([^;,]+);base64,(.+)$/s.exec(reference.url)
       if (match) {
         scope.signal.throwIfAborted()
-        const { artifactId } = await scope.client.ai.artifacts.upload({ mimeType: imageMime(match[1]), bytes: decodeBase64(match[2]) })
+        const { artifactId } = await scope.client.ai.artifacts.uploadStream({ mimeType: imageMime(match[1]), body: decodeBase64(match[2]), signal: scope.signal })
         inputs.push({ role: roleMap[reference.role], ref: { artifactId }, mediaKind: 'image' })
       } else {
         inputs.push({ role: roleMap[reference.role], ref: { httpsUrl: reference.url }, mediaKind: 'image' })

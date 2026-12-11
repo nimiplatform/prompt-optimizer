@@ -2,9 +2,9 @@
   "name": "prompt-optimizer",
   "version": "2.18.0",
   "private": true,
-  "packageManager": "pnpm@10.34.7",
+  "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": ">=24.22.3 <25.0.0",
+    "node": ">=24.24.0 <25.0.0",
     "npm": "Please use pnpm instead of npm",
     "yarn": "Please use pnpm instead of yarn"
   },
@@ -101,7 +101,7 @@
     "js-yaml": "4.3.2",
     "rimraf": "^6.1.3",
     "vite": "^8.3.8",
-    "@nimiplatform/app-tools": "^0.16.0-rc.37",
+    "@nimiplatform/app-tools": "^0.16.0-rc.43",
     "@nimiplatform/nimi-coding": "0.7.1",
     "@vitejs/plugin-vue": "^6.0.5"
   },
@@ -114,7 +114,7 @@
     ]
   },
   "dependencies": {
-    "@nimiplatform/app-shell": "^0.24.0-rc.32",
-    "@nimiplatform/sdk": "^0.24.0-rc.20"
+    "@nimiplatform/app-shell": "^0.25.0-rc.1",
+    "@nimiplatform/sdk": "^0.25.0-rc.1"
   }
 }

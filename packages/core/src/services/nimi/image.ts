@@ -44,8 +44,9 @@ export const nimiImageAdapter: IImageProviderAdapter = {
     const artifactIds: string[] = []
     for (const reference of refs) {
       scope.signal.throwIfAborted()
-      const { artifactId } = await scope.client.ai.artifacts.upload({
-        mimeType: imageMime(reference.mimeType), bytes: decodeBase64(reference.b64),
+      const { artifactId } = await scope.client.ai.artifacts.uploadStream({
+        mimeType: imageMime(reference.mimeType), body: decodeBase64(reference.b64),
+        signal: scope.signal,
       })
       artifactIds.push(artifactId)
     }

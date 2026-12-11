@@ -159,7 +159,7 @@ async function imageInput(scope: NimiAppScope, request: ImageUnderstandingReques
   for (const image of request.images) {
     signal.throwIfAborted()
     const mediaType = imageMime(image.mimeType)
-    const { artifactId } = await scope.client.ai.artifacts.upload({ mimeType: mediaType, bytes: decodeBase64(image.b64) })
+    const { artifactId } = await scope.client.ai.artifacts.uploadStream({ mimeType: mediaType, body: decodeBase64(image.b64), signal })
     parts.push({ type: 'artifact-ref', mediaType, artifactId })
   }
   signal.throwIfAborted()
@@ -188,7 +188,7 @@ async function understandVideo(request: VideoUnderstandingRequest, config: TextM
     bytes = new Uint8Array(await blob.arrayBuffer())
   }
   scope.signal.throwIfAborted()
-  const { artifactId } = await scope.client.ai.artifacts.upload({ bytes, mimeType: 'video/mp4' })
+  const { artifactId } = await scope.client.ai.artifacts.uploadStream({ body: bytes, mimeType: 'video/mp4', signal: scope.signal })
   return execute(scope, textSpec(config, [{ role: 'user', text: '', parts: [
     { type: 'text', text: request.prompt }, { type: 'artifact-ref', artifactId, mediaType: 'video/mp4' },
   ] }]), slotSelection(config))

@@ -88,7 +88,7 @@ describe('Nimi runtime in the upstream workbench', () => {
     const submit = vi.fn().mockResolvedValue({ job: { jobId: 'job-1', status: 'completed', artifacts: [
       { artifactId: 'output', mimeType: 'image/png', bytes: new Uint8Array() },
     ] } })
-    runtime({ artifacts: { upload, read: async () => ({ bytes: data, mimeType: 'image/png' }) }, scenarioJobs: { submit } })
+    runtime({ artifacts: { uploadStream: upload, read: async () => ({ bytes: data, mimeType: 'image/png' }) }, scenarioJobs: { submit } })
     await refreshPromptOptimizerNimiModels()
     const registry = createImageAdapterRegistry()
     const manager = createImageModelManager(new MemoryStorageProvider(), registry)
@@ -108,7 +108,7 @@ describe('Nimi runtime in the upstream workbench', () => {
   it('submits a configured video job with frame roles and queries its status without a provider key', async () => {
     const submit = vi.fn().mockResolvedValue({ job: { jobId: 'clip', status: 'queued', submissionOutcome: 'not-dispatched', reasonCode: 'action-executed' } })
     const lookupSubmission = vi.fn().mockResolvedValue({ job: { jobId: 'clip' } })
-    runtime({ artifacts: { upload: async () => ({ artifactId: 'frame' }) },
+    runtime({ artifacts: { uploadStream: async () => ({ artifactId: 'frame' }) },
       scenarioJobs: { submit, lookupSubmission, get: async () => ({ job: { scenarioType: 'video-generate', status: 'running', reasonCode: 'action-executed' } }) } })
     await refreshPromptOptimizerNimiModels()
     const service = createVideoService(new PreferenceService(new MemoryStorageProvider()))
