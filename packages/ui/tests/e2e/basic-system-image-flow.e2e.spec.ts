@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, nextTick, ref } from 'vue'
 import { setActivePinia } from 'pinia'
+import type { TextModelConfig } from '@prompt-optimizer/core'
 
 import BasicSystemWorkspace from '../../src/components/basic-mode/BasicSystemWorkspace.vue'
 import { resetFunctionModelManagerSingleton } from '../../src/composables/model/useFunctionModelManager'
@@ -105,10 +106,17 @@ const SaveTestResultExampleButtonStub = defineComponent({
   template: '<button class="save-test-example-stub" :data-testid="testId" :disabled="disabled">save</button>',
 })
 
+const testModel: TextModelConfig = {
+  id: 'test-model', name: 'Test model', enabled: true,
+  providerMeta: { id: 'test', name: 'Test', defaultBaseURL: '', requiresApiKey: false, supportsDynamicModels: false },
+  modelMeta: { id: 'test-model', name: 'Test model', providerId: 'test', capabilities: { supportsTools: false }, parameterDefinitions: [] },
+  connectionConfig: {},
+}
+
 const modelManager = {
   ensureInitialized: vi.fn().mockResolvedValue(undefined),
-  getAllModels: vi.fn().mockResolvedValue([]),
-  getEnabledModels: vi.fn().mockResolvedValue([]),
+  getAllModels: vi.fn().mockResolvedValue([testModel]),
+  getEnabledModels: vi.fn().mockResolvedValue([testModel]),
 }
 
 type PromptStreamMock = ReturnType<typeof vi.fn>
@@ -223,6 +231,7 @@ describe('BasicSystemWorkspace single-image test flow', () => {
     await nextTick()
     await workspace.handleResultEvaluateWithFeedbackEvent('a', { feedback: 'check' })
     expect(evaluateStream).toHaveBeenCalledOnce()
+    expect(readEvaluationRequests(evaluateStream)[0].evaluationModelKey).toBe('test-model')
     expect(readEvaluationRequests(evaluateStream)[0]).toMatchObject({ type: 'result', focus: { content: 'check' } })
     wrapper.unmount()
   })

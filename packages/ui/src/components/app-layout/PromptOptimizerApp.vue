@@ -375,6 +375,7 @@ import type { TemplateManagerTemplateType } from '../../composables/prompt/useTe
 
 // Data Transformation
 import { DataTransformer } from '../../utils/data-transformer'
+import { applyWorkspaceTextDefaults } from '../../composables/workspaces/modelDefaults'
 import { getProviderDisplayName, getTextModelConfigDisplayName } from '../../utils/provider-display'
 import {
   DATA_BACKUP_STATUS_EVENT,
@@ -1791,24 +1792,10 @@ const refreshTextModels = async () => {
             getModelName: (model) => getTextModelConfigDisplayName(model, t)
         });
 
-        const availableKeys = new Set(textModelOptions.value.map((opt) => opt.value));
-        const fallbackValue = textModelOptions.value[0]?.value || "";
-        const selectionReady = modelManager.isModelSelectionReady;
-
-        if (fallbackValue && selectionReady && hasRestoredInitialState.value) {
-            if (selectedOptimizeModelKey.value && !availableKeys.has(selectedOptimizeModelKey.value)) {
-                selectedOptimizeModelKey.value = fallbackValue;
-            }
-            if (selectedTestModelKey.value && !availableKeys.has(selectedTestModelKey.value)) {
-                selectedTestModelKey.value = fallbackValue;
-            }
-            if (!selectedOptimizeModelKey.value) {
-                selectedOptimizeModelKey.value = fallbackValue;
-            }
-            // Image 模式不使用 testModel；setter 会忽略
-            if (!selectedTestModelKey.value) {
-                selectedTestModelKey.value = fallbackValue;
-            }
+        if (textModelOptions.value.length && modelManager.isModelSelectionReady && hasRestoredInitialState.value) {
+            const session = getCurrentSession();
+            const variants = session && 'selectedTestModelKey' in session ? session.testVariants : [];
+            applyWorkspaceTextDefaults(selectedOptimizeModelKey, selectedTestModelKey, variants, textModelOptions.value);
         }
     } catch (error) {
         console.warn("[PromptOptimizerApp] Failed to refresh text models:", error);

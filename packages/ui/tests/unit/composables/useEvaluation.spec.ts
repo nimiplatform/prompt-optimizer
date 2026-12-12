@@ -4,7 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 
 import { useEvaluation } from '../../../src/composables/prompt/useEvaluation'
 import { resetFunctionModelManagerSingleton, useFunctionModelManager } from '../../../src/composables/model/useFunctionModelManager'
-import { FUNCTION_MODEL_KEYS } from '@prompt-optimizer/core'
+import { encodeTextModelSelection, FUNCTION_MODEL_KEYS } from '@prompt-optimizer/core'
 import type { AppServices } from '../../../src/types/services'
 
 const toast = {
@@ -49,6 +49,60 @@ describe('useEvaluation model selection', () => {
 
   afterEach(() => {
     resetFunctionModelManagerSingleton()
+    vi.unstubAllGlobals()
+  })
+
+  it.each(['review', encodeTextModelSelection('global-optimizer', 'review')])(
+    'keeps an unavailable Nimi evaluation selection %s until the user clears it',
+    async selected => {
+      vi.stubGlobal('__PROMPT_OPTIMIZER_NIMI__', true)
+      const evaluateStream = vi.fn()
+      const services = createServices(evaluateStream, selected)
+      const manager = useFunctionModelManager(services, ref('global-optimizer'))
+      const evaluation = useEvaluation(services, {
+        evaluationModelKey: ref('test-model'), functionMode: ref('basic'), subMode: ref('system'),
+      })
+      const run = () => evaluation.evaluatePromptOnly({ target: { workspacePrompt: 'Review this' } })
+      await run()
+      expect(evaluateStream).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalled()
+      expect(manager.isEvaluationModelAvailable.value).toBe(false)
+      expect(manager.evaluationModel.value).toBe(selected)
+      expect(manager.effectiveEvaluationModel.value).toBe('')
+
+      await manager.setEvaluationModel('')
+      await run()
+      expect(evaluateStream.mock.calls[0][0].evaluationModelKey).toBe('global-optimizer')
+    },
+  )
+
+  it.each([
+    ['review', 'test-model'],
+    [encodeTextModelSelection('global-optimizer', 'review'), 'test-model'],
+    ['', 'review'],
+  ])('stops when the first inherited Nimi choice is unavailable (%s / %s)', async (global, test) => {
+    vi.stubGlobal('__PROMPT_OPTIMIZER_NIMI__', true)
+    const evaluateStream = vi.fn()
+    const services = createServices(evaluateStream)
+    const optimizer = ref(global)
+    const testModel = ref(test)
+    const manager = useFunctionModelManager(services, optimizer)
+    const evaluation = useEvaluation(services, {
+      evaluationModelKey: testModel, functionMode: ref('basic'), subMode: ref('system'),
+    })
+    const run = () => evaluation.evaluatePromptOnly({ target: { workspacePrompt: 'Review this' } })
+    await run()
+    expect(evaluateStream).not.toHaveBeenCalled()
+    expect(manager.resolveEvaluationModelKey(testModel.value)).toBe('')
+    expect(evaluation.state['prompt-only'].error).toBe('functionModel.defaultEvaluationModelUnavailable')
+    expect(toast.error).toHaveBeenCalledOnce()
+    expect(optimizer.value).toBe(global)
+    expect(testModel.value).toBe(test)
+
+    optimizer.value = ''
+    testModel.value = 'test-model'
+    await run()
+    expect(evaluateStream.mock.calls[0][0].evaluationModelKey).toBe('test-model')
   })
 
   it.each(['complete', 'error', 'reject'])('ignores stale %s callbacks after clearing and restarting evaluation', async (outcome) => {

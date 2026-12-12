@@ -1,5 +1,5 @@
 import type { NimiAppScope, NimiShellBootstrap } from '@nimiplatform/app-shell'
-import type { NimiAIConfigEffectiveSelection, NimiAIConfigSnapshot } from '@nimiplatform/sdk/ai'
+import type { NimiAIConfigEffectiveSelection, NimiAIConfigSnapshot, NimiAppAIConfigSelection } from '@nimiplatform/sdk/ai'
 
 declare const __PROMPT_OPTIMIZER_NIMI__: boolean
 let currentScope: (() => NimiAppScope | null) | undefined
@@ -74,6 +74,18 @@ export function nimiConfigurations(capability: string) {
     }
     return [{ id: slotId, name, enabled: slot.state === 'ready', slot, selection }]
   })
+}
+
+/** Keep the selected revisions in memory with the model shown to the user. */
+export interface NimiModelSnapshot {
+  readonly nimiSelection?: NimiAppAIConfigSelection
+}
+
+export function matchesNimiSelection(expected: NimiAppAIConfigSelection, current: NimiAppAIConfigSelection): boolean {
+  return expected.slotId === current.slotId &&
+    expected.expectedRevision === current.expectedRevision &&
+    expected.expectedLocalLoadoutRef === current.expectedLocalLoadoutRef &&
+    expected.expectedLocalLoadoutRevision === current.expectedLocalLoadoutRevision
 }
 
 export function editInNimi(): never {

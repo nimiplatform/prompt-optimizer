@@ -503,6 +503,7 @@ import { useElementSize } from '@vueuse/core'
 import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePresentation'
 import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
+import { applyModelDefaults } from '../../composables/workspaces/modelDefaults'
 import { useWorkspaceEvaluationActions } from '../../composables/workspaces/useWorkspaceEvaluationActions'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
 const {
@@ -678,9 +679,6 @@ const versionOptions = computed(() => {
   )
 })
 
-// 确保测试列的模型选择始终有效：
-// - 旧 session 可能缺失 modelKey
-// - 模型列表变化时（禁用/删除）自动 fallback
 watch(
   () => modelSelection.textModelOptions.value,
   (opts) => {
@@ -691,12 +689,7 @@ watch(
     const legacy = logic.selectedTestModelKey.value
     const seed = legacy && keys.has(getTextModelSelectionConfigId(legacy)) ? legacy : fallback
 
-    for (const id of ALL_VARIANT_IDS) {
-      const current = variantModelKeyModels[id].value
-      if (!current || !keys.has(getTextModelSelectionConfigId(current))) {
-        session.updateTestVariant(id, { modelKey: seed })
-      }
-    }
+    applyModelDefaults(Object.values(variantModelKeyModels), keys, seed, getTextModelSelectionConfigId)
   },
   { immediate: true }
 )

@@ -13,6 +13,12 @@ import { createImageService } from '../../../src/services/image/service'
 import { MemoryStorageProvider } from '../../../src/services/storage/memoryStorageProvider'
 import { createVideoService } from '../../../src/services/video/service'
 import { PreferenceService } from '../../../src/services/preference/service'
+import { EvaluationService } from '../../../src/services/evaluation/service'
+import type { CompareEvaluationRequest } from '../../../src/services/evaluation/types'
+import { createTemplateLanguageService } from '../../../src/services/template/languageService'
+import { createTemplateManager } from '../../../src/services/template/manager'
+import { createHistoryManager } from '../../../src/services/history/manager'
+import { PromptService } from '../../../src/services/prompt/service'
 
 const { ai_slots } = load(readFileSync(new URL('../../../../../nimi.app.yaml', import.meta.url), 'utf8')) as {
   ai_slots: { slot_id: string; capability_contract: string; label: string }[]
@@ -55,6 +61,78 @@ function runtime(ai: object, beforeRead?: (id: string) => string) {
 }
 
 describe('Nimi runtime in the upstream workbench', () => {
+  it.each(['prompt', 'message', 'iterate'])('keeps the selected model while reading a %s template', async kind => {
+    let revision = '1'
+    const streamTurn = vi.fn()
+    const execute = vi.fn()
+    runtime({ text: { streamTurn }, scenario: { execute } }, () => revision)
+    await refreshPromptOptimizerNimiModels(slots)
+    const storage = new MemoryStorageProvider()
+    const models = createModelManager(storage)
+    const templates = createTemplateManager(storage, createTemplateLanguageService(new PreferenceService(storage)))
+    const prompt = new PromptService(models, createLLMService(models), templates, createHistoryManager(storage, models))
+    const callbacks = { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() }
+    vi.spyOn(templates, 'getTemplate').mockImplementation(async () => {
+      revision = String(Number(revision) + 1)
+      await refreshPromptOptimizerNimiModels(slots)
+      return {
+        id: 'custom', name: 'Custom', content: [{ role: 'user', content: 'Rewrite {{originalPrompt}}' }],
+        metadata: { version: '1', lastModified: 0, templateType: 'optimize' },
+      }
+    })
+    const options = { modelKey: 'review', templateId: 'custom' }
+    const rewrite = { ...options, optimizationMode: 'system' as const, targetPrompt: 'Write a headline' }
+    const message = { ...options, selectedMessageId: 'a', messages: [{ id: 'a', role: 'user' as const, content: 'Write' }] }
+    const iteration = ['Write', 'Write a headline', 'Shorter', options.modelKey] as const
+    const ordinary = kind === 'prompt' ? prompt.optimizePrompt(rewrite) : kind === 'message'
+      ? prompt.optimizeMessage(message) : prompt.iteratePrompt(...iteration, options.templateId)
+    await expect(ordinary).rejects.toThrow(/model changed/i)
+    const streamed = kind === 'prompt' ? prompt.optimizePromptStream(rewrite, callbacks) : kind === 'message'
+      ? prompt.optimizeMessageStream(message, callbacks) : prompt.iteratePromptStream(...iteration, callbacks, options.templateId)
+    await expect(streamed).rejects.toThrow(/model changed/i)
+    expect(streamTurn).not.toHaveBeenCalled()
+    expect(execute).not.toHaveBeenCalled()
+  })
+
+  it.each(['stream', 'ordinary'])('stops %s comparison if the selected model changes during judging', async mode => {
+    let revision = '1'
+    const execute = vi.fn(async () => {
+      revision = '2'
+      await refreshPromptOptimizerNimiModels(slots)
+      return { output: { type: 'text-generate', finishReason: 'stop', items: [
+        { type: 'text', text: JSON.stringify({ verdict: 'mixed', analysis: 'The examples differ.' }) },
+      ] } }
+    })
+    const streamTurn = vi.fn()
+    runtime({ scenario: { execute }, text: { streamTurn } }, () => revision)
+    await refreshPromptOptimizerNimiModels(slots)
+    const storage = new MemoryStorageProvider()
+    const models = createModelManager(storage)
+    const templates = createTemplateManager(storage, createTemplateLanguageService(new PreferenceService(storage)))
+    const service = new EvaluationService(createLLMService(models), models, templates)
+    const request: CompareEvaluationRequest = {
+      type: 'compare', evaluationModelKey: 'review', mode: { functionMode: 'basic', subMode: 'system' },
+      target: { workspacePrompt: 'Write a headline.' },
+      testCases: [{ id: 'case', label: 'Story', input: { kind: 'text', label: 'Story', content: 'A boat' } }],
+      snapshots: ['a', 'b', 'c'].map(id => ({
+        id, label: id, testCaseId: 'case', output: 'Headline ' + id,
+        promptRef: id === 'b' ? { kind: 'version', version: 1, label: 'v1' } : { kind: 'workspace', label: 'Current' },
+        promptText: id === 'b' ? 'Write a title.' : 'Write a headline.', modelKey: id === 'c' ? 'review' : 'text',
+      })),
+      compareHints: { mode: 'structured', snapshotRoles: { a: 'target', b: 'baseline', c: 'reference' },
+        hasSharedTestCases: true, hasSamePromptSnapshots: false, hasCrossModelComparison: false },
+    }
+    if (mode === 'stream') {
+      const onError = vi.fn()
+      await service.evaluateStream(request, { onToken: vi.fn(), onComplete: vi.fn(), onError })
+      expect(streamTurn).not.toHaveBeenCalled()
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/model changed/i) }))
+    } else {
+      await expect(service.evaluate(request)).rejects.toThrow(/model changed/i)
+    }
+    expect(execute).toHaveBeenCalledTimes(2)
+  })
+
   it('selects independent AIConfig slots for two columns and completes tool callbacks only after terminal evidence', async () => {
     const sequence: string[] = []
     const streamTurn = vi.fn(async () => ({

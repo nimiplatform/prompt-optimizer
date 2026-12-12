@@ -1,6 +1,7 @@
 import { IImportExportable } from '../../interfaces/import-export';
 import type { UnifiedParameterDefinition } from './parameter-schema';
 import type { BaseProvider } from '../shared/types';
+import type { NimiModelSnapshot } from '../nimi/session';
 
 // 重新导出共享类型，保持向后兼容
 export type { ConnectionSchema } from '../shared/types';
@@ -18,7 +19,7 @@ export interface TextProvider extends BaseProvider {
 /**
  * 文本模型元数据
  */
-export interface TextModel {
+export interface TextModel extends NimiModelSnapshot {
   readonly id: string;
   readonly name: string;
   readonly description?: string;

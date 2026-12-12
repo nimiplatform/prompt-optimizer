@@ -30,7 +30,7 @@ import { computed, inject, ref, unref, watch, type MaybeRef, type Ref } from 'vu
 import { useI18n } from 'vue-i18n'
 import ModelSelector from './ModelSelector.vue'
 import ModelParameterControls from './ModelParameterControls.vue'
-import { CHATGPT_SUBSCRIPTION_PROVIDER, decodeTextModelSelection, encodeTextModelSelection, resolveRuntimeTextModel, resolveTextModelParameterDefinitions } from '@prompt-optimizer/core'
+import { CHATGPT_SUBSCRIPTION_PROVIDER, decodeTextModelSelection, encodeTextModelSelection, isPromptOptimizerNimi, resolveRuntimeTextModel, resolveTextModelParameterDefinitions } from '@prompt-optimizer/core'
 import type { AppServices } from '../types/services'
 import type { ModelSelectOption } from '../types/select-options'
 import type { ModelSelectorGroup } from '../types/model-selector'
@@ -59,7 +59,9 @@ const addConnection = inject<((tab: 'text') => Promise<void>) | null>('addModelC
 const openModelManager = inject<((tab: 'text', configId: string) => void | Promise<void>) | null>('openModelManager', null)
 const open = ref(false)
 const options = computed(() => unref(props.options) || [])
-const catalog = computed(() => services.value ? getTextModelCatalog(services.value) : undefined)
+// Nimi has one active model per slot. The shell already refreshes these options.
+const nimi = isPromptOptimizerNimi()
+const catalog = computed(() => !nimi && services.value ? getTextModelCatalog(services.value) : undefined)
 const selected = computed(() => findTextModelSelection(options.value, props.modelValue))
 const additionalSelection = computed(() => {
   for (const group of props.additionalGroups || []) {
@@ -98,6 +100,7 @@ function updateParameters(value: Record<string, unknown>) {
 const selectedModelName = computed(() => {
   const config = selected.value?.raw
   if (!config) return ''
+  if (nimi) return config.modelMeta.name
   if (config.availableModels) return config.availableModels.find(model => model.id === modelId.value)?.name || modelId.value
   const known = catalog.value?.entries[configId.value]?.models.find(model => model.value === modelId.value)?.label
   if (known) return known
@@ -131,7 +134,7 @@ const groups = computed(() => [...orderedOptions.value.map(option => {
 
 async function refresh(force = false) {
   const currentServices = services.value
-  if (!currentServices) return
+  if (nimi || !currentServices) return
   // Bound concurrent discovery, and share in-flight work between selectors.
   const queue = [...orderedOptions.value]
   await Promise.all(Array.from({ length: Math.min(3, queue.length) }, async () => {
@@ -154,7 +157,7 @@ function choose(value: string) {
   emit('update:modelValue', cached && Object.keys(cached).length && (next || base)
     ? encodeTextModelSelection(next?.configId || value, next?.modelId || base!.modelMeta.id, cached) : value)
   if (props.additionalGroups?.some(group => group.choices.some(choice => choice.value === value))) return
-  if (!value || !services.value) return
+  if (nimi || !value || !services.value) return
   const decoded = decodeTextModelSelection(value)
   const id = decoded?.configId || value
   const model = decoded?.modelId || options.value.find(option => option.value === id)?.raw.modelMeta.id

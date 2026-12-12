@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { reactive, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { useWorkspaceModelSelection } from '../../../src/composables/workspaces/useWorkspaceModelSelection'
@@ -19,6 +19,7 @@ const createSelection = (mode: string) => {
   const services = ref<AppServices | null>({ modelManager: { getEnabledModels } } as unknown as AppServices)
   const session = reactive({
     selectedOptimizeModelKey: 'selected', selectedTestModelKey: 'selected', selectedTextModelKey: 'selected',
+    testVariants: [],
     updateOptimizeModel(key: string) { this.selectedOptimizeModelKey = key },
     updateTestModel(key: string) { this.selectedTestModelKey = key },
     updateTextModel(key: string) { this.selectedTextModelKey = key },
@@ -28,6 +29,26 @@ const createSelection = (mode: string) => {
 }
 
 describe.each(['pro', 'image'])('%s workspace model refresh', (mode) => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps an explicit Nimi model on partial or empty refreshes and initializes an empty selection', async () => {
+    vi.stubGlobal('__PROMPT_OPTIMIZER_NIMI__', true)
+    const { selection, session, getEnabledModels } = createSelection(mode)
+    await flushPromises()
+    const explicit = encodeTextModelSelection('review', 'review')
+    session.selectedTextModelKey = session.selectedTestModelKey = session.selectedOptimizeModelKey = explicit
+    const selected = () => mode === 'image' ? [session.selectedTextModelKey] :
+      [session.selectedOptimizeModelKey, session.selectedTestModelKey]
+    for (const options of [[], [model]]) {
+      getEnabledModels.mockResolvedValue(options)
+      await selection.refreshTextModels()
+      expect(new Set(selected())).toEqual(new Set([explicit]))
+    }
+    session.selectedTextModelKey = session.selectedTestModelKey = session.selectedOptimizeModelKey = ''
+    await selection.refreshTextModels()
+    expect(new Set(selected())).toEqual(new Set([model.id]))
+  })
+
   it('retains a restored local model choice when its connection still exists', async () => {
     const { selection, session, getEnabledModels } = createSelection(mode)
     await flushPromises()

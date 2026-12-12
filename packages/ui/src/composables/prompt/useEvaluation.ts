@@ -274,7 +274,13 @@ export function useEvaluation(
     }
 
     await functionModelManager.initialize()
-    return functionModelManager.resolveEvaluationModelKey(options.evaluationModelKey?.value)
+    const key = functionModelManager.resolveEvaluationModelKey(options.evaluationModelKey?.value)
+    if (!key) {
+      throw new Error(t(functionModelManager.evaluationModel.value
+        ? 'functionModel.evaluationModelUnavailable'
+        : 'functionModel.defaultEvaluationModelUnavailable'))
+    }
+    return key
   }
 
   const getLanguage = (): string => {

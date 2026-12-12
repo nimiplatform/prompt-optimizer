@@ -9,7 +9,7 @@ import type {
 } from '@nimiplatform/sdk/app'
 import type { ITextProviderAdapter, TextModel, Message, ToolDefinition, ToolCall, LLMResponse, StreamHandlers, ImageUnderstandingRequest, VideoUnderstandingRequest } from '../llm/types'
 import type { TextModelConfig } from '../model/types'
-import { nimiConfigurations, requireNimiScope } from './session'
+import { matchesNimiSelection, nimiConfigurations, requireNimiScope } from './session'
 import { imageMime, decodeBase64 } from './media'
 
 export const nimiProvider = { id: 'nimi', name: 'Nimi', defaultBaseURL: '', requiresApiKey: false, supportsDynamicModels: true }
@@ -36,9 +36,9 @@ function model(id: string, name: string, slot?: NimiAIConfigEffectiveSelection):
 }
 
 export function nimiTextConfigs(): TextModelConfig[] {
-  return nimiConfigurations('text.generate').map(({ id, name, enabled, slot }) => ({
+  return nimiConfigurations('text.generate').map(({ id, name, enabled, slot, selection }) => ({
     id, name, enabled, providerId: 'nimi', modelId: id, providerMeta: nimiProvider,
-    modelMeta: model(id, name, slot), connectionConfig: {},
+    modelMeta: { ...model(id, name, slot), nimiSelection: selection }, connectionConfig: {},
   }))
 }
 
@@ -91,6 +91,9 @@ function textSpec(config: TextModelConfig, messages: readonly NimiLocalAppTextMe
 function slotSelection(config: TextModelConfig) {
   const selected = nimiConfigurations('text.generate').find(item => item.id === config.modelMeta.id)
   if (!selected?.enabled) throw new Error('Choose an available text model with the Nimi button.')
+  if (!config.modelMeta.nimiSelection || !matchesNimiSelection(config.modelMeta.nimiSelection, selected.selection)) {
+    throw new Error('The text model changed. Review your selection and try again.')
+  }
   return selected.selection
 }
 

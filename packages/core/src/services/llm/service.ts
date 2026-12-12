@@ -83,13 +83,13 @@ export class LLMService implements ILLMService {
   /**
    * 发送消息（结构化格式）
    */
-  async sendMessageStructured(messages: Message[], provider: string): Promise<LLMResponse> {
+  async sendMessageStructured(messages: Message[], provider: string, selection?: Pick<RuntimeModelSelection, 'configSnapshot'>): Promise<LLMResponse> {
     try {
       if (!provider) {
         throw new RequestConfigError('Model provider cannot be empty');
       }
 
-      const modelConfig = await this.modelManager.getModel(provider);
+      const modelConfig = selection?.configSnapshot ?? await this.modelManager.getModel(provider);
       if (!modelConfig) {
         throw new RequestConfigError(`Model ${provider} not found`);
       }
@@ -116,8 +116,8 @@ export class LLMService implements ILLMService {
   /**
    * 发送消息（传统格式，只返回主要内容）
    */
-  async sendMessage(messages: Message[], provider: string): Promise<string> {
-    const response = await this.sendMessageStructured(messages, provider);
+  async sendMessage(messages: Message[], provider: string, selection?: Pick<RuntimeModelSelection, 'configSnapshot'>): Promise<string> {
+    const response = await this.sendMessageStructured(messages, provider, selection);
     
     // 只返回主要内容，不包含推理内容
     // 如果需要推理内容，请使用 sendMessageStructured 方法

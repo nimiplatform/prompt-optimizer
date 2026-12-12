@@ -1,4 +1,5 @@
 import { getTextModelSelectionConfigId } from '../../utils/text-model-selection'
+import { applyModelDefaults } from './modelDefaults'
 /**
  * 工作区 Text 模型选择逻辑（通用，Image 模式使用）
  *
@@ -65,13 +66,7 @@ export function useWorkspaceTextModelSelection<T extends WorkspaceTextModelSessi
 
       const fallback = textModelOptions.value[0]?.value || ''
       const keys = new Set(textModelOptions.value.map(opt => opt.value))
-      const current = selectedTextModelKey.value
-
-      const invalid = current && !keys.has(getTextModelSelectionConfigId(current))
-      const emptyNeedsFallback = !current && !!fallback
-      if (invalid || emptyNeedsFallback) {
-        selectedTextModelKey.value = fallback
-      }
+      applyModelDefaults([selectedTextModelKey], keys, fallback, getTextModelSelectionConfigId)
     } catch (error) {
       if (token !== refreshToken) return
       console.error('[useWorkspaceTextModelSelection] refreshTextModels failed:', error instanceof Error ? error.message : String(error), error)

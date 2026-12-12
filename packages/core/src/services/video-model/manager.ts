@@ -1,4 +1,4 @@
-import { isPromptOptimizerNimi, editInNimi } from '../nimi/session'
+import { isPromptOptimizerNimi, editInNimi, type NimiModelSnapshot } from '../nimi/session'
 import { z } from 'zod'
 import { VIDEO_CREATE_SESSION_KEY } from '../../constants/storage-keys'
 import type { IImportExportable } from '../../interfaces/import-export'
@@ -37,7 +37,7 @@ const configSchema = z.object({
   enabled: z.boolean(),
 }).strict()
 export type VideoModelConfig = z.infer<typeof configSchema>
-export type VideoModelSummary = Omit<VideoModelConfig, 'apiKey'> & {
+export type VideoModelSummary = Omit<VideoModelConfig, 'apiKey'> & NimiModelSnapshot & {
   configured: boolean
   keySource: 'saved' | 'environment' | 'none'
 }

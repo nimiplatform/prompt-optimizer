@@ -1,7 +1,11 @@
-import { decodeTextModelSelection, getTextModelSelectionConfigId } from '@prompt-optimizer/core'
+import { decodeTextModelSelection, isPromptOptimizerNimi } from '@prompt-optimizer/core'
 import type { ModelSelectOption } from '../types/select-options'
 
-export { getTextModelSelectionConfigId }
+export function getTextModelSelectionConfigId(key: string): string {
+  // The Nimi model manager resolves an encoded choice by the target slot.
+  const selection = decodeTextModelSelection(key)
+  return (isPromptOptimizerNimi() ? selection?.modelId : selection?.configId) ?? key
+}
 
 export function findTextModelSelection(options: ModelSelectOption[], key: string): ModelSelectOption | undefined {
   const option = options.find(item => item.value === getTextModelSelectionConfigId(key))

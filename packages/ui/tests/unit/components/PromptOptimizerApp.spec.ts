@@ -1,0 +1,129 @@
+import { ref, shallowRef } from 'vue'
+import { flushPromises, shallowMount } from '@vue/test-utils'
+import { afterEach, expect, it, vi } from 'vitest'
+import {
+  createModelManager, createContextRepo, createHistoryManager, createTemplateLanguageService, createTemplateManager,
+  encodeTextModelSelection, installPromptOptimizerNimi, MemoryStorageProvider, PreferenceService,
+  refreshPromptOptimizerNimiModels, type IImageStorageService, type IEvaluationService,
+} from '@prompt-optimizer/core'
+import type { NimiAppScope } from '@nimiplatform/app-shell'
+import PromptOptimizerApp from '../../../src/components/app-layout/PromptOptimizerApp.vue'
+import BasicSystemWorkspace from '../../../src/components/basic-mode/BasicSystemWorkspace.vue'
+import { useAppInitializer } from '../../../src/composables/system/useAppInitializer'
+import { useBasicUserSession } from '../../../src/stores/session/useBasicUserSession'
+import { useBasicSystemSession } from '../../../src/stores/session/useBasicSystemSession'
+import { resetFunctionModelManagerSingleton } from '../../../src/composables/model/useFunctionModelManager'
+import { useSessionManager } from '../../../src/stores/session/useSessionManager'
+import { router } from '../../../src/router'
+import { createTestPinia } from '../../utils/pinia-test-helpers'
+
+vi.mock('../../../src/composables/system/useAppInitializer', () => ({ useAppInitializer: vi.fn() }))
+
+afterEach(resetFunctionModelManagerSingleton)
+
+async function setup() {
+  const scope = {
+    signal: new AbortController().signal,
+    client: { aiConfig: { get: async () => ({
+      revision: '1', effectiveSelections: [{ capabilityContract: 'text.generate', state: 'ready' }],
+    }) } },
+  } as unknown as NimiAppScope
+  installPromptOptimizerNimi(() => scope)
+  const text = { slotId: 'text', capabilityContract: 'text.generate' } as const
+  await refreshPromptOptimizerNimiModels([text, { ...text, slotId: 'review' }])
+  const storage = new MemoryStorageProvider()
+  const preferenceService = new PreferenceService(storage)
+  const modelManager = createModelManager(storage)
+  const saved = createTestPinia({ preferenceService }).pinia
+  const evaluateStream = vi.fn()
+  const { pinia, services } = createTestPinia({
+    preferenceService, modelManager, contextRepo: createContextRepo(storage),
+    evaluationService: { evaluateStream } as unknown as IEvaluationService,
+    templateManager: createTemplateManager(storage, createTemplateLanguageService(preferenceService)),
+    historyManager: createHistoryManager(storage, modelManager),
+    imageStorageService: { listAllMetadata: async () => [] } as unknown as IImageStorageService,
+  })
+  vi.mocked(useAppInitializer).mockReturnValue({
+    services: shallowRef(services), isInitializing: ref(false), error: ref(null), startupRepairReport: ref(null),
+  })
+  return { saved, pinia, text, evaluateStream }
+}
+
+it('preserves restored Nimi workspace choices when the root refreshes a partial model list', async () => {
+  const { saved, pinia, text } = await setup()
+  const encoded = encodeTextModelSelection('text', 'text', { temperature: 0.25 })
+  const original = useBasicUserSession(saved)
+  original.updateOptimizeModel('review')
+  original.updateTestModel(encoded)
+  await original.saveSession()
+  await router.replace('/basic/user')
+  const wrapper = shallowMount(PromptOptimizerApp, { global: { plugins: [pinia, router] } })
+  try {
+    const restored = useBasicUserSession(pinia)
+    await useSessionManager(pinia).restoreAllSessions()
+    await flushPromises()
+    expect(restored.selectedOptimizeModelKey).toBe('review')
+    await refreshPromptOptimizerNimiModels([text])
+    const refreshed = vi.fn()
+    window.addEventListener('basic-workspace-refresh-text-models', refreshed, { once: true })
+    window.dispatchEvent(new Event('nimi-models-updated'))
+    await flushPromises()
+    expect(refreshed).toHaveBeenCalledOnce()
+    expect(restored.selectedOptimizeModelKey).toBe('review')
+    expect(restored.selectedTestModelKey).toBe(encoded)
+    restored.updateTestModel('')
+    window.dispatchEvent(new Event('nimi-models-updated'))
+    await flushPromises()
+    expect(restored.selectedTestModelKey).toBe('text')
+  } finally {
+    wrapper.unmount()
+    await flushPromises()
+  }
+})
+
+it.each([
+  ['', 'review', ''],
+  ['text', 'review', 'text'],
+  ['', '', 'text'],
+])('analyzes a restored Basic/System prompt with optimizer "%s" and column B "%s"', async (optimizer, test, expected) => {
+  const { saved, pinia, text, evaluateStream } = await setup()
+  const original = useBasicSystemSession(saved)
+  original.updatePrompt('Explain tides')
+  original.updateOptimizeModel(optimizer)
+  original.updateTestVariant('b', { modelKey: test })
+  await original.saveSession()
+  await refreshPromptOptimizerNimiModels([text])
+  await router.replace('/basic/system')
+  const wrapper = shallowMount(PromptOptimizerApp, { global: {
+    plugins: [pinia, router],
+    stubs: {
+      ConfigProvider: { template: '<div><slot /></div>' },
+      MainLayoutUI: { components: { BasicSystemWorkspace }, template: '<BasicSystemWorkspace />' },
+      BasicSystemWorkspace: false,
+      OptimizeWorkspaceLayout: false, TestWorkspaceLayout: { template: '<div/>', methods: { setScrollTop: vi.fn() } },
+      TestSourceLinkedCard: { template: '<div><slot /></div>' },
+      InputPanelUI: false, Space: false, Button: { template: '<button><slot /></button>' },
+      OptimizationControls: false,
+    },
+  } })
+  try {
+    await useSessionManager(pinia).restoreAllSessions()
+    await flushPromises()
+    window.dispatchEvent(new Event('nimi-models-updated'))
+    await flushPromises()
+    const restored = useBasicSystemSession(pinia)
+    expect(restored.testVariants.find(item => item.id === 'b')?.modelKey).toBe(test || 'text')
+    await wrapper.get('[data-testid="basic-system-analyze-button"]').trigger('click')
+    await flushPromises()
+    expect(restored.optimizedPrompt).toBe('Explain tides')
+    if (expected) {
+      expect(evaluateStream.mock.calls.map(([request]) => request.evaluationModelKey)).toEqual([expected])
+    } else {
+      expect(evaluateStream).not.toHaveBeenCalled()
+      expect(restored.selectedOptimizeModelKey).toBe('')
+    }
+  } finally {
+    wrapper.unmount()
+    await flushPromises()
+  }
+})

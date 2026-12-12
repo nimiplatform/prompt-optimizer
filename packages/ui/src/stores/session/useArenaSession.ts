@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { v4 as uuidv4 } from 'uuid'
 import {
   arenaFingerprint, createArenaState, createArenaContestant, isArenaState, normalizeArenaState, resolveRuntimeTextModel, resolveRuntimeImageModel, describeRuntimeModel,
-  createImageUnderstandingService, ElectronImageUnderstandingServiceProxy, isRunningInElectron,
+  createImageUnderstandingService, ElectronImageUnderstandingServiceProxy, isPromptOptimizerNimi, isRunningInElectron,
   type ArenaContestant, type ArenaResult, type ImageRef, type ImageInputRef, type StreamHandlers,
   type TextModelConfig, type ImageModelConfig,
 } from '@prompt-optimizer/core'
@@ -171,9 +171,11 @@ export const useArenaSession = defineStore('arena-session', () => {
         if (!current()) return
         live.status = 'running'
         if (!result.prompt.trim() || !model.modelId || !model.configKey) throw new Error('arena.incomplete')
-        // Each request starts immediately and freezes its saved configuration in memory.
-        const base = model.kind === 'text' ? await services.modelManager.getModel(model.configKey)
-          : await services.imageModelManager?.getConfig(model.configKey)
+        // Pin the displayed Nimi slot, even when its catalog refresh is still reaching this view.
+        const base = isPromptOptimizerNimi()
+          ? configurations.value[model.kind].find(item => item.id === model.modelId)
+          : model.kind === 'text' ? await services.modelManager.getModel(model.configKey)
+            : await services.imageModelManager?.getConfig(model.configKey)
         if (!current()) return
         if (!base?.enabled) throw new Error('arena.unavailable')
         let config: TextModelConfig | ImageModelConfig

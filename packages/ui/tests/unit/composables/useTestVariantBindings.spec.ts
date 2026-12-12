@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
-import { MemoryStorageProvider, PreferenceService, type IImageStorageService } from '@prompt-optimizer/core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryStorageProvider, PreferenceService, getTextModelSelectionConfigId, getImageModelSelectionConfigId, type IImageStorageService } from '@prompt-optimizer/core'
 import { useTestVariantBindings } from '../../../src/composables/workspaces/useTestVariantBindings'
+import { applyModelDefaults } from '../../../src/composables/workspaces/modelDefaults'
 import { createTestPinia } from '../../utils/pinia-test-helpers'
 import { useBasicSystemSession } from '../../../src/stores/session/useBasicSystemSession'
 import { useBasicUserSession } from '../../../src/stores/session/useBasicUserSession'
@@ -17,14 +18,43 @@ const workspaces = [
   ['image-multiimage', useImageMultiImageSession],
 ] as const
 
+function workspaceContext() {
+  const preferenceService = new PreferenceService(new MemoryStorageProvider())
+  const imageStorageService = {
+    getImage: vi.fn(async () => null), getMetadata: vi.fn(async () => null),
+    listAllMetadata: vi.fn(async () => []), deleteImages: vi.fn(async () => {}),
+  } as unknown as IImageStorageService
+  const { pinia } = createTestPinia({ preferenceService, imageStorageService })
+  return { pinia, preferenceService }
+}
+
 describe('test variant bindings', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each(workspaces)('retains a missing Nimi choice and seeds only empty columns in %s', async (mode, factory) => {
+    vi.stubGlobal('__PROMPT_OPTIMIZER_NIMI__', true)
+    const { pinia } = workspaceContext()
+    const session = factory(pinia)
+    await session.restoreSession()
+    const { variantModelKeyModels } = useTestVariantBindings({
+      getVariants: () => session.testVariants,
+      getCount: () => session.layout.testColumnCount,
+      setVariant: (id, patch) => session.updateTestVariant(id, patch),
+      setCount: count => session.setTestColumnCount(count),
+    })
+    const image = mode.startsWith('image-')
+    const unavailable = image ? 'image-compare' : 'review'
+    const first = image ? 'image' : 'text'
+    variantModelKeyModels.a.value = unavailable
+    variantModelKeyModels.b.value = ''
+    applyModelDefaults(Object.values(variantModelKeyModels), new Set([first]), first,
+      image ? getImageModelSelectionConfigId : getTextModelSelectionConfigId)
+    expect(variantModelKeyModels.a.value).toBe(unavailable)
+    expect(variantModelKeyModels.b.value).toBe(first)
+  })
+
   it.each(workspaces)('keeps hidden groups and binds to restored session objects in %s', async (mode, factory) => {
-    const preferenceService = new PreferenceService(new MemoryStorageProvider())
-    const imageStorageService = {
-      getImage: vi.fn(async () => null), getMetadata: vi.fn(async () => null),
-      listAllMetadata: vi.fn(async () => []), deleteImages: vi.fn(async () => {}),
-    } as unknown as IImageStorageService
-    const { pinia } = createTestPinia({ preferenceService, imageStorageService })
+    const { pinia, preferenceService } = workspaceContext()
     const session = factory(pinia)
     await session.restoreSession()
     const bindings = useTestVariantBindings({

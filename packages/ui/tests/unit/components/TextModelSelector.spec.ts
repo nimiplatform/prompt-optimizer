@@ -25,7 +25,7 @@ function fixture() {
   return { options, services }
 }
 const mounted: ReturnType<typeof mount>[] = []
-afterEach(() => { mounted.splice(0).forEach(wrapper => wrapper.unmount()); document.body.innerHTML = '' })
+afterEach(() => { mounted.splice(0).forEach(wrapper => wrapper.unmount()); document.body.innerHTML = ''; vi.unstubAllGlobals() })
 async function open(wrapper: ReturnType<typeof mount>) {
   await wrapper.find('.text-model-selector').trigger('click')
   await flushPromises()
@@ -33,6 +33,39 @@ async function open(wrapper: ReturnType<typeof mount>) {
 const click = async (element: Element | null) => { (element as HTMLElement).click(); await flushPromises() }
 
 describe('shared text model selector', () => {
+  it.each(['review', encodeTextModelSelection('text', 'review', { temperature: 0.25 })])(
+    'shows the live Nimi choice for %s in both the closed selector and the reopened menu',
+    async modelValue => {
+      vi.stubGlobal('__PROMPT_OPTIMIZER_NIMI__', true)
+      const { options, services } = fixture()
+      const choices = (review: string) => ['text', 'review'].map((id, index) => {
+        const raw = options[index].raw
+        const name = index ? review : 'Primary'
+        return { value: id, primary: name, secondary: 'Nimi', raw: {
+          ...raw, id, name, providerId: 'nimi', modelId: id, connectionConfig: {},
+          providerMeta: { ...raw.providerMeta, id: 'nimi' },
+          modelMeta: { ...raw.modelMeta, id, name, providerId: 'nimi' },
+        } }
+      })
+      vi.mocked(services.llmService.fetchModelList).mockResolvedValue(choices('Earlier').map(option => ({
+        value: option.value, label: option.primary,
+      })))
+      const wrapper = mount(TextModelSelector, { attachTo: document.body, props: { options: choices('Earlier'), modelValue },
+        global: { provide: { services: ref(services) } } })
+      mounted.push(wrapper)
+      await open(wrapper)
+      document.querySelector('.text-model-menu')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await flushPromises()
+      expect(wrapper.find('.text-model-selector').attributes('aria-expanded')).toBe('false')
+      await wrapper.setProps({ options: choices('Current') })
+      expect(wrapper.get('.text-model-selector__name').text()).toBe('Current')
+      await open(wrapper)
+      expect(document.querySelector('[data-config-id="review"] [data-model-choice]')?.textContent).toContain('Current')
+      expect(document.querySelector('.text-model-menu')?.textContent).not.toContain('Earlier')
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    },
+  )
+
   it('opens the add-connection form directly from an empty workspace', async () => {
     const addModelConnection = vi.fn()
     const wrapper = mount(TextModelSelector, { attachTo: document.body, props: { options: [] },

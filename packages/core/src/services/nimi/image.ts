@@ -1,7 +1,7 @@
 import type { NimiAIConfigEffectiveSelection } from '@nimiplatform/sdk/ai'
 import { renderBitmapToBlob } from '../image/input-normalizer'
 import type { IImageProviderAdapter, ImageModel, ImageModelConfig } from '../image/types'
-import { nimiConfigurations, requireNimiScope } from './session'
+import { matchesNimiSelection, nimiConfigurations, requireNimiScope } from './session'
 import { artifactBytes, bytesToBase64, decodeBase64, imageMime } from './media'
 import { nimiProvider } from './text'
 
@@ -39,8 +39,9 @@ function model(id: string, name: string, slot?: NimiAIConfigEffectiveSelection):
   }
 }
 export function nimiImageConfigs(): ImageModelConfig[] {
-  return nimiConfigurations('image.generate').map(({ id, name, enabled, slot }) => ({
-    id, name, enabled, providerId: 'nimi', modelId: id, provider: nimiProvider, model: model(id, name, slot), connectionConfig: {},
+  return nimiConfigurations('image.generate').map(({ id, name, enabled, slot, selection }) => ({
+    id, name, enabled, providerId: 'nimi', modelId: id, provider: nimiProvider,
+    model: { ...model(id, name, slot), nimiSelection: selection }, connectionConfig: {},
   }))
 }
 
@@ -54,6 +55,9 @@ export const nimiImageAdapter: IImageProviderAdapter = {
     const refs = request.inputImages?.length ? request.inputImages : request.inputImage ? [request.inputImage] : []
     const selected = nimiConfigurations('image.generate').find(item => item.id === config.modelId)
     if (!selected?.enabled) throw new Error('Choose an available image model with the Nimi button.')
+    if (!config.model.nimiSelection || !matchesNimiSelection(config.model.nimiSelection, selected.selection)) {
+      throw new Error('The image model changed. Review your selection and try again.')
+    }
     const role = selected.slot.capabilityProfile?.inputRoles.find(item => item.role === 'reference' && item.mediaKind === 'image')
     if (refs.length && (!role || role.carrierMode === 'https_url_only')) throw new Error('This model cannot accept uploaded reference images.')
     if (role?.maxItems !== undefined && refs.length > role.maxItems) throw new Error('Maximum reference images for this model: ' + role.maxItems)

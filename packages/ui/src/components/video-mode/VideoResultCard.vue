@@ -130,6 +130,7 @@ const supportsCancel = computed(() => spec.value?.capabilities.supportsCancel)
 const modelName = computed(() => {
   const run = props.run
   if (!run) return undefined
+  if (run.providerId === 'nimi') return run.modelName
   // Older runs stored the config name. The wire model and preset preserve the actual selection.
   const customModel = run.model !== run.modelId || run.modelName === run.model ? run.model : undefined
   return videoModelLabel({ modelId: run.modelId, providerId: run.providerId, customModel })

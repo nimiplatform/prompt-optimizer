@@ -8,7 +8,7 @@ import {
 } from "./types";
 import { Message, StreamHandlers, ILLMService } from "../llm/types";
 import { PromptRecord } from "../history/types";
-import { IModelManager } from "../model/types";
+import { IModelManager, type TextModelConfig } from "../model/types";
 import { ITemplateManager } from "../template/types";
 import { IHistoryManager } from "../history/types";
 import type { IImageUnderstandingService } from "../image-understanding/types";
@@ -29,6 +29,11 @@ const DEFAULT_TEMPLATES = {
   ITERATE: "iterate",
   TEST: "test-prompt",
 } as const;
+
+// A custom template can finish loading after the user changes a Nimi slot.
+function templateSelection(model: TextModelConfig): [{ configSnapshot: TextModelConfig }] | [] {
+  return model.providerId === "nimi" ? [{ configSnapshot: model }] : [];
+}
 
 /**
  * 提示词服务实现
@@ -155,7 +160,7 @@ export class PromptService implements IPromptService {
         return result.content;
       }
 
-      const result = await this.llmService.sendMessage(messages, request.modelKey);
+      const result = await this.llmService.sendMessage(messages, request.modelKey, ...templateSelection(modelConfig));
 
       this.validateResponse(result, request.targetPrompt);
       // 注意：历史记录保存由UI层的historyManager.createNewChain方法处理
@@ -252,6 +257,7 @@ export class PromptService implements IPromptService {
       const result = await this.llmService.sendMessage(
         messages,
         request.modelKey,
+        ...templateSelection(modelConfig),
       );
 
       // 验证响应
@@ -371,7 +377,7 @@ export class PromptService implements IPromptService {
         return result.content;
       }
 
-      const result = await this.llmService.sendMessage(messages, modelKey);
+      const result = await this.llmService.sendMessage(messages, modelKey, ...templateSelection(modelConfig));
       this.validateResponse(result, lastOptimizedPrompt);
       return result;
     } catch (error) {
@@ -603,7 +609,7 @@ export class PromptService implements IPromptService {
           }
         },
         onError: callbacks.onError,
-      });
+      }, ...templateSelection(modelConfig));
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
@@ -717,7 +723,7 @@ export class PromptService implements IPromptService {
           }
         },
         onError: callbacks.onError,
-      });
+      }, ...templateSelection(modelConfig));
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
@@ -841,7 +847,7 @@ export class PromptService implements IPromptService {
           }
         },
         onError: handlers.onError,
-      });
+      }, ...templateSelection(modelConfig));
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : String(error);

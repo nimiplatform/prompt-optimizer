@@ -520,6 +520,7 @@ import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePrese
 import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
 import { useImageWorkspaceHistory } from '../../composables/workspaces/useImageWorkspaceHistory'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
+import { applyModelDefaults } from '../../composables/workspaces/modelDefaults'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
 
 import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, watch, toRef, type Ref } from 'vue'
@@ -948,7 +949,6 @@ const imageRequestSizeHint = computed(() => {
 
 const {
   testColumnCountModel, activeVariantIds, variantVersionModels, variantModelKeyModels,
-  allVariantIds: ALL_VARIANT_IDS,
 } = useTestVariantBindings({
   getVariants: () => session.testVariants,
   getCount: () => session.layout.testColumnCount,
@@ -1120,12 +1120,7 @@ watch(
     if (!isImageModelListReady.value) return
     const validKeys = new Set(options.map((item) => item.value))
     const seed = options.find((item) => item.supportsMultiImage)?.value || options[0]?.value || ''
-    for (const id of ALL_VARIANT_IDS) {
-      const current = variantModelKeyModels[id].value
-      if (!current || !validKeys.has(getImageModelSelectionConfigId(current))) {
-        session.updateTestVariant(id, { modelKey: seed })
-      }
-    }
+    applyModelDefaults(Object.values(variantModelKeyModels), validKeys, seed, getImageModelSelectionConfigId)
   },
   { immediate: true },
 )

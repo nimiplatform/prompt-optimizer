@@ -23,7 +23,7 @@ export function getVideoService(): VideoService {
   if (!preferences || isVideoExtension()) throw new Error('video.error.unavailable')
   return window.electronAPI?.video ?? createVideoService(preferences)
 }
-type VideoRunDraft = Omit<VideoRun, 'submittedAt'> & { localId: string }
+type VideoRunDraft = Omit<VideoRun, 'submittedAt'> & { localId: string; nimiSelection?: VideoModelSummary['nimiSelection'] }
 const runIdentity = ({ providerId, modelId, configModelId }: VideoRun) => ({ providerId, modelId, configModelId })
 const taskFields = ({ id, status, videoUrl, videoAssetId, coverUrl, expiresAt, usage, cost, error }: VideoRun) =>
   ({ id, status, videoUrl, videoAssetId, coverUrl, expiresAt, usage, cost, error })
@@ -237,13 +237,13 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
     if (!prompt.trim()) throw new Error('video.error.prompt')
     const { params } = resolveColumn(variantId, config)
     const localId = uuid()
-    return copy({ localId, ...(config.providerId === 'nimi' && { clientSubmissionId: localId }), variantId, source: state.value.columns[variantId].source, prompt,
+    return copy({ localId, ...(config.providerId === 'nimi' && { clientSubmissionId: localId, nimiSelection: config.nimiSelection }), variantId, source: state.value.columns[variantId].source, prompt,
       model: videoWireModel(config), modelId: config.modelId, providerId: config.providerId, modelName: videoModelLabel(config),
       configId: config.id, ...(configModelId && { configModelId }), ...(config.baseURL && { baseURL: config.baseURL }), capabilityMode: context.mode,
       cost: config.customModel ? null : spec.pricing.estimate(params, { ...context, baseURL: config.baseURL }),
       images: context.images, params, status: 'submitting' } satisfies VideoRunDraft)
   }
-  const submit = async (draft: VideoRunDraft) => {
+  const submit = async ({ nimiSelection, ...draft }: VideoRunDraft) => {
     const variant = draft.variantId ?? 'b'
     const key = draft.localId
     if (submitting.value || activeFor(variant) || state.value.runs.some(run => videoRunKey(run) === key)) return
@@ -270,7 +270,7 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
       try {
         run.id = await service.create({ model: run.model, providerId: run.providerId, modelId: run.modelId, configModelId: run.configModelId,
           capabilityMode: run.capabilityMode, configId: run.configId, baseURL: run.baseURL,
-          params: copy(run.params), prompt: run.prompt, references, ...(run.clientSubmissionId && { clientSubmissionId: run.clientSubmissionId }) })
+          params: copy(run.params), prompt: run.prompt, references, ...(run.clientSubmissionId && { clientSubmissionId: run.clientSubmissionId, nimiSelection }) })
         run.status = 'queued'
       } catch (cause) {
         const failure = cause as { message?: string; code?: string } | null

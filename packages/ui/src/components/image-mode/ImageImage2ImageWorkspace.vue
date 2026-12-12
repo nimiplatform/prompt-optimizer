@@ -628,6 +628,7 @@ import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePrese
 import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
 import { useImageWorkspaceHistory } from '../../composables/workspaces/useImageWorkspaceHistory'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
+import { applyModelDefaults } from '../../composables/workspaces/modelDefaults'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
 
 import { onMounted, onUnmounted, inject, ref, reactive, computed, watch, nextTick, toRef, type Ref } from 'vue'
@@ -1057,7 +1058,6 @@ const { mainSplitLeftPct, onSplitPointerDown, onSplitKeydown } = useWorkspaceSpl
 
 const {
   testColumnCountModel, activeVariantIds, variantVersionModels, variantModelKeyModels,
-  allVariantIds: ALL_VARIANT_IDS,
 } = useTestVariantBindings({
   getVariants: () => session.testVariants,
   getCount: () => session.layout.testColumnCount,
@@ -1102,7 +1102,6 @@ const versionOptions = computed(() => {
     )
 })
 
-// 确保测试列的模型选择始终有效（模型列表变化时自动 fallback）
 watch(
     () => imageModelOptions.value,
     (opts) => {
@@ -1113,12 +1112,7 @@ watch(
         const legacy = session.selectedImageModelKey
         const seed = legacy && keys.has(getImageModelSelectionConfigId(legacy)) ? legacy : fallback
 
-        for (const id of ALL_VARIANT_IDS) {
-            const current = variantModelKeyModels[id].value
-            if (!current || !keys.has(getImageModelSelectionConfigId(current))) {
-                session.updateTestVariant(id, { modelKey: seed })
-            }
-        }
+        applyModelDefaults(Object.values(variantModelKeyModels), keys, seed, getImageModelSelectionConfigId)
     },
     { immediate: true },
 )
@@ -1855,15 +1849,9 @@ const refreshImageModels = async () => {
             raw: m,
         }))
 
-        if (!imageModels.value.length) {
-            if (isImageModelListReady.value) selectedImageModelKey.value = ''
-            return
-        }
-
-        const current = selectedImageModelKey.value
-        const exists = imageModels.value.some(m => m.id === getImageModelSelectionConfigId(current))
-        if (!exists) {
-            selectedImageModelKey.value = imageModels.value[0]?.id || ''
+        if (isImageModelListReady.value) {
+            applyModelDefaults([selectedImageModelKey], new Set(imageModels.value.map(m => m.id)),
+                imageModels.value[0]?.id || '', getImageModelSelectionConfigId)
         }
     } catch (e) {
         console.error('[ImageImage2ImageWorkspace] Failed to refresh image models:', e)

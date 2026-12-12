@@ -9,6 +9,7 @@ import { ref, computed, watch, type Ref, type ComputedRef } from 'vue'
 import { usePreferences } from '../storage/usePreferenceManager'
 import {
   FUNCTION_MODEL_KEYS,
+  isPromptOptimizerNimi,
 } from '@prompt-optimizer/core'
 import type { AppServices } from '../../types/services'
 
@@ -96,6 +97,10 @@ export function useFunctionModelManager(
   const availableModelKeys = ref<string[]>([])
   let initPromise: Promise<void> | null = null
 
+  const nimi = isPromptOptimizerNimi()
+  const isAvailable = (key: string) => availableModelKeys.value.includes(getTextModelSelectionConfigId(key))
+  const isEvaluationModelAvailable = computed(() => !evaluationModel.value || isAvailable(evaluationModel.value))
+
   // 统一评估模型优先级，避免工作区测试模型覆盖全局优化模型
   const resolveEvaluationModelKey = (fallbackModelKey = ''): string => {
     // 优先级：
@@ -103,16 +108,18 @@ export function useFunctionModelManager(
     // 2) 调用方传入的全局优化模型 key（运行时状态）
     // 3) 调用方的回退模型（例如工作区测试模型）
     // 4) 首个启用模型
-    return [
+    const candidates = [
       evaluationModel.value,
       globalOptimizeModelKeyRef?.value,
       fallbackModelKey,
       globalOptimizeModelFallback.value,
-    ].find(key => key && availableModelKeys.value.includes(getTextModelSelectionConfigId(key))) || ''
+    ]
+    if (nimi) {
+      const selected = candidates.find(Boolean)
+      return selected && isAvailable(selected) ? selected : ''
+    }
+    return candidates.find(key => key && isAvailable(key)) || ''
   }
-  const isEvaluationModelAvailable = computed(() =>
-    !evaluationModel.value || availableModelKeys.value.includes(getTextModelSelectionConfigId(evaluationModel.value))
-  )
   // 固定的 computed 使用可更新的全局模型引用
   const effectiveEvaluationModel = computed(() => resolveEvaluationModelKey())
 

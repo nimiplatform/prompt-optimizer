@@ -1,6 +1,7 @@
 import { IImportExportable } from '../../interfaces/import-export'
 import type { UnifiedParameterDefinition } from '../model/parameter-schema'
 import type { BaseProvider } from '../shared/types'
+import type { NimiModelSnapshot } from '../nimi/session'
 
 // 重新导出共享类型，保持向后兼容
 export type { ConnectionSchema } from '../shared/types'
@@ -24,7 +25,7 @@ export interface ImageProvider extends BaseProvider {
 }
 
 // 模型静态定义（由适配器提供）
-export interface ImageModel {
+export interface ImageModel extends NimiModelSnapshot {
   readonly id: string                    // 模型唯一标识，如 'dall-e-3', 'kolors'
   readonly name: string                  // 显示名称，如 'DALL-E 3', 'Kolors'
   readonly description?: string          // 模型描述

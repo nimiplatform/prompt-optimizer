@@ -6,7 +6,7 @@ import type { VideoService } from '../video/service'
 import { MAX_STORED_VIDEO_REFERENCES, type VideoModelSpec, type VideoParamDefinition, type VideoTaskStatus } from '../video/types'
 import { checkVideoInputCompatibility, inferVideoCapabilityMode } from '../video/params'
 import { decodeBase64, imageMime } from './media'
-import { editInNimi, nimiConfigurations, requireNimiScope } from './session'
+import { editInNimi, matchesNimiSelection, nimiConfigurations, requireNimiScope } from './session'
 
 const videoPath = (id: string) => 'prompt-optimizer/videos/' + hashText(id)
 
@@ -53,11 +53,11 @@ export function nimiVideoSpecs(): VideoModelSpec[] {
 function videoConfig(id?: string) {
   const configs = nimiConfigurations('video.generate')
   const config = id ? configs.find(entry => entry.id === id) : configs[0]
-  if (!config) throw new Error('Select a Nimi configuration for video generation.')
+  if (!config) throw new Error('video.error.configChanged')
   return config
 }
-function videoSummary({ id, name, enabled }: ReturnType<typeof videoConfig>): VideoModelSummary {
-  return { id, name, enabled, configured: enabled, keySource: 'none', modelId: id, baseURL: '', providerId: 'nimi' }
+function videoSummary({ id, name, enabled, selection }: ReturnType<typeof videoConfig>): VideoModelSummary {
+  return { id, name, enabled, configured: enabled, keySource: 'none', modelId: id, baseURL: '', providerId: 'nimi', nimiSelection: selection }
 }
 
 const statuses = { submitted: 'queued', queued: 'queued', running: 'running', failed: 'failed', canceled: 'cancelled', timeout: 'expired', completed: 'succeeded' } as const satisfies Record<string, VideoTaskStatus>
@@ -76,7 +76,9 @@ export const nimiVideoService: VideoService = {
   async create(input) {
     const scope = requireNimiScope()
     const config = videoConfig(input.modelId ?? input.configId)
-    if (!config.enabled) throw new Error('Configure video generation in Nimi.')
+    if (!config.enabled || (input.nimiSelection && !matchesNimiSelection(input.nimiSelection, config.selection))) {
+      throw new Error('video.error.configChanged')
+    }
     const spec = nimiVideoSpecs().find(item => item.id === config.id)!
     const mode = input.capabilityMode ?? inferVideoCapabilityMode(input.references)
     const compatibility = checkVideoInputCompatibility(spec, mode, input.references)

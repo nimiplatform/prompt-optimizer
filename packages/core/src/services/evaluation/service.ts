@@ -7,6 +7,7 @@
 import type { ILLMService, Message, StreamHandlers } from '../llm/types';
 import type { IModelManager } from '../model/types';
 import type { TextModelConfig } from '../model/types';
+import type { RuntimeModelSelection } from '../model/runtime-selection';
 import type { ITemplateManager, Template } from '../template/types';
 import { TemplateProcessor, type TemplateContext } from '../template/processor';
 import type { IImageStorageService } from '../image/types';
@@ -275,12 +276,13 @@ export class EvaluationService implements IEvaluationService {
   async evaluate(request: EvaluationRequest): Promise<EvaluationResponse> {
     this.validateRequest(request);
     const modelConfig = await this.validateModel(request.evaluationModelKey);
+    const selection = modelConfig.providerId === 'nimi' ? { configSnapshot: modelConfig } : undefined;
 
     let normalizedCompare: NormalizedCompareContext | undefined;
     if (request.type === 'compare') {
       normalizedCompare = this.normalizeCompareRequest(request);
       if (normalizedCompare.compareMode === 'structured') {
-        return this.evaluateStructuredCompare(request, normalizedCompare);
+        return this.evaluateStructuredCompare(request, normalizedCompare, selection);
       }
     }
 
@@ -305,7 +307,7 @@ export class EvaluationService implements IEvaluationService {
         return this.parseEvaluationResult(content, request.type, responseMetadata);
       }
 
-      const result = await this.llmService.sendMessage(messages, request.evaluationModelKey);
+      const result = await this.llmService.sendMessage(messages, request.evaluationModelKey, selection);
       const duration = Date.now() - startTime;
       const responseMetadata = this.buildResponseMetadata(
         request,
@@ -353,12 +355,13 @@ export class EvaluationService implements IEvaluationService {
     callbacks: EvaluationStreamHandlers,
     modelConfig: TextModelConfig
   ): Promise<void> {
+    const selection = modelConfig.providerId === 'nimi' ? { configSnapshot: modelConfig } : undefined;
     let normalizedCompare: NormalizedCompareContext | undefined;
     if (request.type === 'compare') {
       normalizedCompare = this.normalizeCompareRequest(request);
       if (normalizedCompare.compareMode === 'structured') {
         try {
-          await this.evaluateStructuredCompareStream(request, normalizedCompare, callbacks);
+          await this.evaluateStructuredCompareStream(request, normalizedCompare, callbacks, selection);
         } catch (error) {
           callbacks.onError(this.toError(error));
         }
@@ -436,7 +439,7 @@ export class EvaluationService implements IEvaluationService {
     };
 
     try {
-      await this.llmService.sendMessageStream(messages, request.evaluationModelKey, streamHandlers);
+      await this.llmService.sendMessageStream(messages, request.evaluationModelKey, streamHandlers, selection);
     } catch (error) {
       callbacks.onError(
         new EvaluationExecutionError(
@@ -2163,7 +2166,8 @@ export class EvaluationService implements IEvaluationService {
 
   private async evaluateStructuredCompare(
     request: Extract<EvaluationRequest, { type: 'compare' }>,
-    normalizedCompare: NormalizedCompareContext
+    normalizedCompare: NormalizedCompareContext,
+    selection?: RuntimeModelSelection
   ): Promise<EvaluationResponse> {
     const startTime = Date.now();
 
@@ -2173,7 +2177,8 @@ export class EvaluationService implements IEvaluationService {
       const judgeResults = await this.executeStructuredCompareJudgePlan(
         request,
         normalizedCompare,
-        language
+        language,
+        selection
       );
       const synthesisMessages = this.buildStructuredCompareSynthesisMessages(
         request,
@@ -2184,7 +2189,8 @@ export class EvaluationService implements IEvaluationService {
       );
       const synthesisResult = await this.llmService.sendMessage(
         synthesisMessages,
-        request.evaluationModelKey
+        request.evaluationModelKey,
+        selection
       );
       const duration = Date.now() - startTime;
       const responseMetadata = this.buildResponseMetadata(
@@ -2210,7 +2216,8 @@ export class EvaluationService implements IEvaluationService {
   private async evaluateStructuredCompareStream(
     request: Extract<EvaluationRequest, { type: 'compare' }>,
     normalizedCompare: NormalizedCompareContext,
-    callbacks: EvaluationStreamHandlers
+    callbacks: EvaluationStreamHandlers,
+    selection?: RuntimeModelSelection
   ): Promise<void> {
     const startTime = Date.now();
     const language = await this.resolveComparePromptLanguage();
@@ -2221,6 +2228,7 @@ export class EvaluationService implements IEvaluationService {
         request,
         normalizedCompare,
         language,
+        selection,
         (message) => callbacks.onToken(message)
       );
       callbacks.onToken(
@@ -2240,7 +2248,7 @@ export class EvaluationService implements IEvaluationService {
       let fullContent = '';
       await this.llmService.sendMessageStream(synthesisMessages, request.evaluationModelKey, {
         signal: callbacks.signal,
-      onToken: (token) => {
+        onToken: (token) => {
           fullContent += token;
           callbacks.onToken(token);
         },
@@ -2269,7 +2277,7 @@ export class EvaluationService implements IEvaluationService {
         onError: (error) => {
           callbacks.onError(new EvaluationExecutionError(this.formatExecutionErrorMessage(error), error));
         },
-      });
+      }, selection);
     } catch (error) {
       callbacks.onError(
         new EvaluationExecutionError(
@@ -2284,6 +2292,7 @@ export class EvaluationService implements IEvaluationService {
     request: Extract<EvaluationRequest, { type: 'compare' }>,
     normalizedCompare: NormalizedCompareContext,
     language: ComparePromptLanguage,
+    selection?: RuntimeModelSelection,
     onProgress?: (message: string) => void
   ): Promise<StructuredCompareJudgeResult[]> {
     const judgeTasks = normalizedCompare.judgePlan.map(async (planItem, index) => {
@@ -2298,7 +2307,7 @@ export class EvaluationService implements IEvaluationService {
         planItem,
         language
       );
-      const judgeContent = await this.llmService.sendMessage(messages, request.evaluationModelKey);
+      const judgeContent = await this.llmService.sendMessage(messages, request.evaluationModelKey, selection);
       const parsed = this.parseStructuredCompareJudgeResult(judgeContent, planItem);
       onProgress?.(
         language === 'en'

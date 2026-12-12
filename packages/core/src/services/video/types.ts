@@ -1,3 +1,5 @@
+import type { NimiModelSnapshot } from '../nimi/session'
+
 export const VIDEO_CAPABILITY_MODES = ['text2video', 'frames', 'references'] as const
 export type VideoCapabilityMode = typeof VIDEO_CAPABILITY_MODES[number]
 export const VIDEO_ROLES = ['reference_image', 'first_frame', 'last_frame'] as const
@@ -53,7 +55,7 @@ export interface VideoModelSpec {
   }
 }
 export interface VideoReference { role: VideoReferenceRole; url: string }
-export interface VideoGenerationInput {
+export interface VideoGenerationInput extends NimiModelSnapshot {
   clientSubmissionId?: string
   model: string
   modelId?: string

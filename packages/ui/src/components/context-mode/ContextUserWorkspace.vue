@@ -508,6 +508,7 @@ import TestSourcePreview from '../common/TestSourcePreview.vue'
 import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePresentation'
 import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
+import { applyModelDefaults } from '../../composables/workspaces/modelDefaults'
 import { useWorkspaceEvaluationActions } from '../../composables/workspaces/useWorkspaceEvaluationActions'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
 
@@ -970,7 +971,6 @@ const promptSummary = computed(() => {
 
 const {
   testColumnCountModel, activeVariantIds, variantVersionModels, variantModelKeyModels,
-  allVariantIds: ALL_VARIANT_IDS,
 } = useTestVariantBindings({
   getVariants: () => proVariableSession.testVariants,
   getCount: () => proVariableSession.layout.testColumnCount,
@@ -1042,7 +1042,6 @@ const versionOptions = computed(() => {
     )
 })
 
-// 确保测试列的模型选择始终有效（模型列表变化时自动 fallback）
 watch(
     () => modelSelection.textModelOptions.value,
     (opts) => {
@@ -1054,12 +1053,7 @@ watch(
             ? proVariableSession.selectedTestModelKey
             : fallback
 
-        for (const id of ALL_VARIANT_IDS) {
-            const current = variantModelKeyModels[id].value
-            if (!current || !keys.has(getTextModelSelectionConfigId(current))) {
-                proVariableSession.updateTestVariant(id, { modelKey: seed })
-            }
-        }
+        applyModelDefaults(Object.values(variantModelKeyModels), keys, seed, getTextModelSelectionConfigId)
     },
     { immediate: true },
 )

@@ -1,4 +1,5 @@
-import { getTextModelSelectionConfigId, findTextModelSelection } from '../../utils/text-model-selection'
+import { findTextModelSelection } from '../../utils/text-model-selection'
+import { applyWorkspaceTextDefaults } from './modelDefaults'
 /**
  * 工作区模型选择逻辑（通用）
  *
@@ -22,6 +23,7 @@ import { getProviderDisplayName, getTextModelConfigDisplayName } from '../../uti
 type WorkspaceModelSessionStore = {
   selectedOptimizeModelKey: string
   selectedTestModelKey: string
+  testVariants: readonly { modelKey: string }[]
   updateOptimizeModel: (key: string) => void
   updateTestModel: (key: string) => void
 }
@@ -98,26 +100,7 @@ export function useWorkspaceModelSelection<T extends WorkspaceModelSessionStore>
         getModelName: (model) => getTextModelConfigDisplayName(model, t)
       })
 
-      // 自动 fallback：如果当前选中模型不在列表中，使用第一个
-      const fallback = textModelOptions.value[0]?.value || ''
-      const modelKeys = new Set(textModelOptions.value.map(opt => opt.value))
-
-       // 优化模型
-       if (selectedOptimizeModelKey.value && !modelKeys.has(getTextModelSelectionConfigId(selectedOptimizeModelKey.value))) {
-        selectedOptimizeModelKey.value = fallback
-       }
-       // 测试模型
-       if (selectedTestModelKey.value && !modelKeys.has(getTextModelSelectionConfigId(selectedTestModelKey.value))) {
-        selectedTestModelKey.value = fallback
-       }
-
-       // 只在完全没有选中模型时设置默认值
-      if (!selectedOptimizeModelKey.value && fallback) {
-        selectedOptimizeModelKey.value = fallback
-       }
-      if (!selectedTestModelKey.value && fallback) {
-        selectedTestModelKey.value = fallback
-       }
+      applyWorkspaceTextDefaults(selectedOptimizeModelKey, selectedTestModelKey, sessionStore.testVariants, textModelOptions.value)
 
     } catch (error) {
       if (token !== refreshModelToken) return
