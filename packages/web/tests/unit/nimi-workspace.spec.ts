@@ -5,16 +5,21 @@ import type { NimiAppScope, NimiAppSessionSnapshot, NimiShellElement, NimiShellS
 import Workspace from '../../nimi/Workspace.vue'
 
 const { readModels, saveDrafts } = vi.hoisted(() => ({
-  readModels: vi.fn(async () => []), saveDrafts: vi.fn(async () => true),
+  readModels: vi.fn(async () => true), saveDrafts: vi.fn(async () => true),
 }))
 vi.mock('@prompt-optimizer/core', () => ({ refreshPromptOptimizerNimiModels: readModels }))
-vi.mock('../../nimi/ModelSettings.vue', () => ({ default: {} }))
 vi.mock('@prompt-optimizer/ui', () => ({
+  FunctionModelManagerUI: defineComponent({ render: () => h('section') }),
   runtimeAvailableKey: Symbol('runtimeAvailable'),
   PromptOptimizerApp: defineComponent({
-    setup(_, { expose, slots }) {
+    props: ['configureModel'],
+    setup(props, { expose, slots }) {
       expose({ saveDrafts })
-      return () => h('div', [slots.connection?.(), h('textarea', { 'aria-label': 'Draft' })])
+      return () => h('div', [
+        slots.connection?.(), h('textarea', { 'aria-label': 'Draft' }),
+        h('button', { onClick: () => props.configureModel('text', 'review') }, 'Compare'),
+        h('button', { onClick: () => props.configureModel('image', 'review') }, 'Image'),
+      ])
     },
   }),
 }))
@@ -28,6 +33,11 @@ function createMockShell(initialSnapshot: NimiAppSessionSnapshot) {
       : currentSnapshot.webView?.scope ?? null
   const shell = {
     ready: true,
+    bootstrap: { aiSlots: [
+      { slotId: 'text', capabilityContract: 'text.generate' },
+      { slotId: 'review', capabilityContract: 'text.generate' },
+      { slotId: 'image', capabilityContract: 'image.generate' },
+    ] },
     get snapshot() { return currentSnapshot },
     get scope() { return getScope() },
     getSlotState: vi.fn((): NimiShellSlotState | null => ({
@@ -61,7 +71,8 @@ function createMockShell(initialSnapshot: NimiAppSessionSnapshot) {
 }
 
 it('keeps the admitted workspace and saves offline edits after a connection replacement', async () => {
-  readModels.mockClear()
+  const loading = Promise.withResolvers<boolean>()
+  readModels.mockClear().mockImplementationOnce(() => loading.promise)
   saveDrafts.mockClear()
   const signal = new AbortController().signal
   const scope = (viewKey: string): NimiAppScope => ({ client: {} as NimiAppScope['client'], signal, viewKey })
@@ -77,10 +88,14 @@ it('keeps the admitted workspace and saves offline edits after a connection repl
   app.mount(root)
   try {
     await vi.waitFor(() => expect(root.querySelector('textarea')).toBeTruthy())
-    expect(root.querySelector('nimi-model-pill')?.getAttribute('slot-id')).toBe('text')
-    expect(root.querySelector('nimi-status-pill')?.getAttribute('variant')).toBe('compact')
-    expect(root.querySelector('nimi-status-pill')?.getAttribute('align')).toBe('end')
+    expect(root.querySelector('nimi-status-pill')).toBeNull()
+    const buttons = root.querySelectorAll('button')
+    buttons[0].click()
+    expect(shell.openModelDrawer).toHaveBeenLastCalledWith('review')
+    buttons[1].click()
+    expect(shell.openModelDrawer).toHaveBeenLastCalledWith('image')
 
+    loading.resolve(true)
     const draft = root.querySelector('textarea')!
     draft.value = 'Keep this draft'
     update({

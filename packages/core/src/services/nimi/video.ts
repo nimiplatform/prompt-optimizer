@@ -3,7 +3,7 @@ import { hashText } from '../../utils/portable-crypto'
 import type { NimiLocalAppScenarioJobSpec } from '@nimiplatform/sdk/app'
 import type { VideoModelSummary } from '../video-model/manager'
 import type { VideoService } from '../video/service'
-import type { VideoModelSpec, VideoTaskStatus } from '../video/types'
+import { MAX_STORED_VIDEO_REFERENCES, type VideoModelSpec, type VideoParamDefinition, type VideoTaskStatus } from '../video/types'
 import { checkVideoInputCompatibility, inferVideoCapabilityMode } from '../video/params'
 import { decodeBase64, imageMime } from './media'
 import { editInNimi, nimiConfigurations, requireNimiScope } from './session'
@@ -21,16 +21,35 @@ export async function readPromptOptimizerVideoAsset(relativePath: string): Promi
 }
 
 export function nimiVideoSpecs(): VideoModelSpec[] {
-  return nimiConfigurations('video.generate').map(({ id, name }) => ({
-    id, name, providerId: 'nimi',
-    capabilities: { text2video: true, firstFrame: true, firstLastFrame: true, maxReferenceImages: 9, supportsCancel: true },
-    params: [
-      { key: 'duration', labelKey: 'video.duration', kind: 'int-range', min: 1, max: 60, step: 1, defaultValue: 5 },
-      { key: 'ratio', labelKey: 'video.ratio', kind: 'enum', options: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'], defaultValue: '16:9' },
-      { key: 'resolution', labelKey: 'video.resolution', kind: 'enum', options: ['480p', '720p', '1080p'], defaultValue: '720p' },
-    ], pricing: { estimate: () => null },
-  }))
+  return nimiConfigurations('video.generate').map(({ id, name, slot }) => {
+    const profile = slot.capabilityProfile
+    const video = profile?.detail?.video
+    const modes = video?.supportedModes
+    const reference = profile?.inputRoles.find(input => input.mediaKind === 'image' && input.role === 'reference')
+    const params: VideoParamDefinition[] = []
+    const choices = (key: string, options?: readonly (number | string)[]) => {
+      if (options?.length) {
+        params.push({ key, labelKey: 'video.' + key, kind: 'enum', options, defaultValue: options[0] })
+      }
+    }
+    choices('duration', video?.supportedDurationSeconds)
+    choices('ratio', video?.supportedAspectRatios)
+    choices('resolution', video?.supportedResolutions)
+    return {
+      id, name, providerId: 'nimi',
+      capabilities: {
+        text2video: modes ? modes.includes('t2v') : true,
+        firstFrame: Boolean(modes?.includes('i2v-first-frame')),
+        firstLastFrame: Boolean(modes?.includes('i2v-first-last')),
+        maxReferenceImages: modes?.includes('i2v-reference') && reference
+          ? Math.min(MAX_STORED_VIDEO_REFERENCES, reference.maxItems ?? MAX_STORED_VIDEO_REFERENCES) : 0,
+        supportsCancel: true,
+      },
+      params, pricing: { estimate: () => null },
+    }
+  })
 }
+
 function videoConfigs(): VideoModelSummary[] {
   return nimiConfigurations('video.generate').map(({ id, name, enabled }) => ({
     id, name, enabled, configured: enabled, keySource: 'none', modelId: id, baseURL: '', providerId: 'nimi',
@@ -54,7 +73,7 @@ export const nimiVideoService: VideoService = {
     const snapshot = await scope.client.aiConfig.get({ slotId: id })
     scope.signal.throwIfAborted()
     const slot = snapshot.effectiveSelections.find(selection => selection.capabilityContract === 'video.generate')
-    if (slot?.state !== 'ready') throw new Error(slot?.reasons.join(', ') || 'Configure video generation in Nimi.')
+    if (slot?.state !== 'ready') throw new Error('Choose an available video model with the Nimi button.')
   },
   async create(input) {
     const scope = requireNimiScope()

@@ -23,10 +23,20 @@ ai_slots:
     label: Text Model
     description: Primary text model for rewriting, testing, and comparing prompts.
     required: true
+  - slot_id: review
+    capability_contract: text.generate
+    label: Comparison text model
+    description: Compare two answers to the same prompt in Arena or choose this model for evaluation.
+    required: false
   - slot_id: image
     capability_contract: image.generate
     label: Image Model
     description: Image generation model for visual prompt testing.
+    required: false
+  - slot_id: image-compare
+    capability_contract: image.generate
+    label: Comparison image model
+    description: Compare images from two models using the same prompt in Arena.
     required: false
   - slot_id: video
     capability_contract: video.generate

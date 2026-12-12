@@ -51,7 +51,7 @@
         <ActionButtonUI
             icon="⚙️"
             class="nav-config-action"
-            :text="$t('nav.modelManager')"
+            :text="$t(functionDefaults ? 'modelManager.functionModels' : 'nav.modelManager')"
             @click="emit('open-model-manager')"
             type="default"
             size="medium"
@@ -187,6 +187,7 @@ import { NBadge, NButton, NPopover, NTag } from 'naive-ui'
 
 interface Props {
     appVersion: string
+    functionDefaults?: boolean
     favoritesActive?: boolean
     backupReminderDue?: boolean
 }

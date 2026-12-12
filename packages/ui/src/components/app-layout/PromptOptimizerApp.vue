@@ -34,6 +34,7 @@
                     <CompactNavigation
                         :workspace-path="activeWorkspaceContextPath"
                         :app-version="appVersion"
+                        :function-defaults="!!host.configureModel"
                         :backup-reminder-due="dataBackupReminderDue"
                         @action="handleMobileAction"
                     />
@@ -61,6 +62,7 @@
                         @open-data-manager="showDataManager = true"
                         @open-variables="handleOpenVariableManager()"
                         :favorites-active="isFavoritesRoute"
+                        :function-defaults="!!host.configureModel"
                         :backup-reminder-due="dataBackupReminderDue"
                         :app-version="appVersion"
                         @open-website="openOfficialWebsite"
@@ -385,6 +387,9 @@ import { type IPromptService, type PromptAssetBinding, type PromptSessionOrigin,
 
 // 1. 基础 composables
 const hljsInstance = hljs;
+const host = defineProps<{
+    configureModel?: (tab: "text" | "image" | "video", configId?: string) => void;
+}>();
 const i18n = useI18n();
  
 const t = i18n.t;  // 在模板中使用
@@ -2004,6 +2009,11 @@ const modelManagerDialogRef = ref<InstanceType<typeof ModelManagerUI> | null>(nu
 const requestedModelTab = ref<"text" | "image" | "video" | "function">("text");
 const requestedConfigId = ref<string>();
 const openModelManager = async (tab: "text" | "image" | "video" | "function" = "text", configId?: string) => {
+    if (host.configureModel && tab !== 'function') {
+        modelManager.showConfig = false;
+        host.configureModel(tab, configId);
+        return;
+    }
     requestedModelTab.value = tab;
     requestedConfigId.value = configId;
     modelManager.showConfig = true;
@@ -2023,6 +2033,7 @@ const openModelManager = async (tab: "text" | "image" | "video" | "function" = "
 };
 // From the video workspace both navigation surfaces open the video tab directly.
 const openNavModelManager = (compact = false) => {
+    if (host.configureModel) return openModelManager('function');
     if (routeFunctionMode.value === 'video' && !isVideoExtension()) return openModelManager('video');
     if (compact) return openModelManager();
     requestedConfigId.value = undefined;

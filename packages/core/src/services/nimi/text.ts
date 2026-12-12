@@ -1,4 +1,5 @@
 import type { NimiAppScope } from '@nimiplatform/app-shell'
+import type { NimiAIConfigEffectiveSelection } from '@nimiplatform/sdk/ai'
 import type {
   NimiLocalAppFunctionTool,
   NimiLocalAppTextMessage,
@@ -20,14 +21,24 @@ const textParameters: TextModel['parameterDefinitions'] = [
 ].map(([name, label, type]) => ({ name, type: type as 'integer' | 'number',
   labelKey: 'params.' + label + '.label', descriptionKey: 'params.' + label + '.description' }))
 
-function model(id: string, name: string): TextModel {
-  return { id, name, providerId: 'nimi', capabilities: { supportsTools: true }, parameterDefinitions: textParameters }
+function model(id: string, name: string, slot?: NimiAIConfigEffectiveSelection): TextModel {
+  const profile = slot?.capabilityProfile
+  const text = profile?.detail?.text
+  return {
+    id, name, providerId: 'nimi',
+    capabilities: {
+      supportsTools: Boolean(text?.toolUse?.supportsSingleCall),
+      supportsReasoning: Boolean(text?.reasoning),
+      maxContextLength: profile?.contextWindowTokens,
+    },
+    parameterDefinitions: textParameters,
+  }
 }
 
 export function nimiTextConfigs(): TextModelConfig[] {
-  return nimiConfigurations('text.generate').map(({ id, name, enabled }) => ({
+  return nimiConfigurations('text.generate').map(({ id, name, enabled, slot }) => ({
     id, name, enabled, providerId: 'nimi', modelId: id, providerMeta: nimiProvider,
-    modelMeta: model(id, name), connectionConfig: {},
+    modelMeta: model(id, name, slot), connectionConfig: {},
   }))
 }
 

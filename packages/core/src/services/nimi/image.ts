@@ -1,3 +1,4 @@
+import type { NimiAIConfigEffectiveSelection } from '@nimiplatform/sdk/ai'
 import { renderBitmapToBlob } from '../image/input-normalizer'
 import type { IImageProviderAdapter, ImageModel, ImageModelConfig } from '../image/types'
 import { nimiConfigurations, requireNimiScope } from './session'
@@ -11,12 +12,35 @@ const imageParameters: ImageModel['parameterDefinitions'] = [
   labelKey: 'image.params.' + label + '.label', descriptionKey: 'image.params.' + label + '.description',
   ...(name === 'outputFormat' && { allowedValues: ['png', 'jpeg', 'webp', 'gif', 'svg'] }) }))
 
-function model(id: string, name: string): ImageModel {
-  return { id, name, providerId: 'nimi', capabilities: { text2image: true, image2image: true, multiImage: true }, parameterDefinitions: imageParameters }
+function model(id: string, name: string, slot?: NimiAIConfigEffectiveSelection): ImageModel {
+  const profile = slot?.capabilityProfile
+  const image = profile?.detail?.image
+  const reference = profile?.inputRoles.find(item => item.role === 'reference' && item.mediaKind === 'image')
+  const parameterDefinitions = imageParameters.filter(({ name }) => {
+    if (!image) return true
+    if (name === 'seed') return image.supportsSeed
+    if (name === 'negativePrompt') return image.supportsNegativePrompt
+    return !profile?.silentIgnoreFields.includes(name)
+  }).map(parameter => {
+    const options = parameter.name === 'size' ? image?.supportedSizes
+      : parameter.name === 'aspectRatio' ? image?.supportedAspectRatios
+      : parameter.name === 'outputFormat' ? image?.supportedOutputFormats
+      : undefined
+    return options?.length ? { ...parameter, allowedValues: [...options] } : parameter
+  })
+  return {
+    id, name, providerId: 'nimi',
+    capabilities: {
+      text2image: !reference?.minItems,
+      image2image: Boolean(reference && reference.carrierMode !== 'https_url_only'),
+      multiImage: Boolean(reference && reference.carrierMode !== 'https_url_only' && reference.maxItems !== 1),
+    },
+    parameterDefinitions,
+  }
 }
 export function nimiImageConfigs(): ImageModelConfig[] {
-  return nimiConfigurations('image.generate').map(({ id, name, enabled }) => ({
-    id, name, enabled, providerId: 'nimi', modelId: id, provider: nimiProvider, model: model(id, name), connectionConfig: {},
+  return nimiConfigurations('image.generate').map(({ id, name, enabled, slot }) => ({
+    id, name, enabled, providerId: 'nimi', modelId: id, provider: nimiProvider, model: model(id, name, slot), connectionConfig: {},
   }))
 }
 
@@ -28,7 +52,11 @@ export const nimiImageAdapter: IImageProviderAdapter = {
   async generate(request, config) {
     const scope = requireNimiScope()
     const refs = request.inputImages?.length ? request.inputImages : request.inputImage ? [request.inputImage] : []
-    if (refs.length > 14) throw new Error('Select at most 14 reference images.')
+    const selected = nimiConfigurations('image.generate').find(item => item.id === config.modelId)
+    if (!selected?.enabled) throw new Error('Choose an available image model with the Nimi button.')
+    const role = selected.slot.capabilityProfile?.inputRoles.find(item => item.role === 'reference' && item.mediaKind === 'image')
+    if (refs.length && (!role || role.carrierMode === 'https_url_only')) throw new Error('This model cannot accept uploaded reference images.')
+    if (role?.maxItems !== undefined && refs.length > role.maxItems) throw new Error('Maximum reference images for this model: ' + role.maxItems)
     const { outputMimeType, ...params } = { ...config.paramOverrides, ...request.paramOverrides }
     const allowed = new Set([...imageParameters.map(parameter => parameter.name), 'strength', 'style'])
     for (const name of Object.keys(params)) {

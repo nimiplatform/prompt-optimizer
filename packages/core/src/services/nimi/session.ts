@@ -1,10 +1,10 @@
-import type { NimiAppScope } from '@nimiplatform/app-shell'
+import type { NimiAppScope, NimiShellBootstrap } from '@nimiplatform/app-shell'
 import type { NimiAIConfigEffectiveSelection, NimiAIConfigSnapshot } from '@nimiplatform/sdk/ai'
 
 declare const __PROMPT_OPTIMIZER_NIMI__: boolean
 let currentScope: (() => NimiAppScope | null) | undefined
 let currentWorkspaceKey: (() => string | null) | undefined
-let catalog: { scope: NimiAppScope; entries: readonly { slotId: string; snapshot: NimiAIConfigSnapshot }[] } | undefined
+let catalog: { scope: NimiAppScope; entries: readonly { slotId: string; label: string; capability: string; snapshot: NimiAIConfigSnapshot }[] } | undefined
 let refreshSequence = 0
 
 export function isPromptOptimizerNimi(): boolean {
@@ -30,24 +30,18 @@ export function requireNimiScope(): NimiAppScope {
   return scope
 }
 
-export async function refreshPromptOptimizerNimiModels(): Promise<readonly NimiAIConfigSnapshot[] | undefined> {
+export async function refreshPromptOptimizerNimiModels(slots: NonNullable<NimiShellBootstrap['aiSlots']>) {
   const scope = requireNimiScope()
   const sequence = ++refreshSequence
-  const root = await scope.client.aiConfig.get({ includeRecords: true })
-  scope.signal.throwIfAborted()
-  const rootSlotId = root.record?.slotId
-  const slotIds = [...new Set([
-    ...(root.records ?? []).map(record => record.slotId),
-    ...(rootSlotId ? [rootSlotId] : []),
-  ])]
-  const entries = await Promise.all(slotIds.map(async slotId => ({
+  const entries = await Promise.all(slots.map(async ({ slotId, label, capabilityContract }) => ({
     slotId,
-    snapshot: slotId === rootSlotId ? root : await scope.client.aiConfig.get({ slotId }),
+    label: label ?? slotId,
+    capability: capabilityContract,
+    snapshot: await scope.client.aiConfig.get({ slotId }),
   })))
-  scope.signal.throwIfAborted()
-  if (sequence !== refreshSequence) return
+  if (scope.signal.aborted || sequence !== refreshSequence || currentScope?.() !== scope) return false
   catalog = { scope, entries }
-  return entries.map(entry => entry.snapshot)
+  return true
 }
 
 function selectionResourceLabel(selection: NimiAIConfigEffectiveSelection): string {
@@ -63,15 +57,16 @@ function selectionResourceLabel(selection: NimiAIConfigEffectiveSelection): stri
 
 export function nimiConfigurations(capability: string) {
   if (!catalog || catalog.scope.signal.aborted || currentScope?.() !== catalog.scope) return []
-  return catalog.entries.flatMap(({ slotId, snapshot }) => {
+  return catalog.entries.flatMap(({ slotId, label, capability: declared, snapshot }) => {
+    if (declared !== capability) return []
     const slot = snapshot.effectiveSelections.find(selection => selection.capabilityContract === capability)
     if (!slot) return []
     const resourceLabel = selectionResourceLabel(slot)
-    const name = resourceLabel ? `${slotId} · ${resourceLabel}` : slotId
+    const name = resourceLabel ? label + ' · ' + resourceLabel : label
     return [{ id: slotId, name, enabled: slot.state === 'ready', slot }]
   })
 }
 
 export function editInNimi(): never {
-  throw new Error('Edit this model in Nimi model settings.')
+  throw new Error('Use the Nimi button at the edge of the window to change this model.')
 }

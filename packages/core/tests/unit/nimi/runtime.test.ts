@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { load } from 'js-yaml'
+import { getVideoModelSpec } from '../../../src/services/video-model/catalog'
 import { describe, expect, it, vi } from 'vitest'
 import type { NimiAppScope } from '@nimiplatform/app-shell'
 import { installPromptOptimizerNimi, refreshPromptOptimizerNimiModels } from '../../../src/services/nimi/session'
@@ -11,26 +14,37 @@ import { MemoryStorageProvider } from '../../../src/services/storage/memoryStora
 import { createVideoService } from '../../../src/services/video/service'
 import { PreferenceService } from '../../../src/services/preference/service'
 
-const compareSlot = 'review'
+const { ai_slots } = load(readFileSync(new URL('../../../../../nimi.app.yaml', import.meta.url), 'utf8')) as {
+  ai_slots: { slot_id: string; capability_contract: string; label: string }[]
+}
+const slots = ai_slots.map(({ slot_id, capability_contract, label }) => ({
+  slotId: slot_id, capabilityContract: capability_contract, label,
+}))
+
 function runtime(ai: object) {
   const controller = new AbortController()
-  const records = [{ slotId: 'text', revision: '1' }, { slotId: compareSlot, revision: '2' }]
   const scope = {
     client: {
       ai,
-      aiConfig: { async get(query: { slotId?: string } = {}) {
-        const slotId = query.slotId ?? 'text'
+      aiConfig: { async get({ slotId }: { slotId: string }) {
+        const { capabilityContract } = slots.find(item => item.slotId === slotId)!
+        const detail = capabilityContract === 'video.generate'
+          ? { oneofKind: 'video', video: { supportedDurationSeconds: [5, 8], supportedModes: ['i2v-first-frame'] } }
+          : capabilityContract === 'image.generate'
+          ? { oneofKind: 'image', image: { supportedAspectRatios: ['3:2'], supportsSeed: false } }
+          : { oneofKind: 'text', text: { toolUse: { supportsSingleCall: true } } }
         return {
-          record: records.find(record => record.slotId === slotId),
-          records,
           revision: '1',
-          config: null,
-          effectiveSelections: ['text.generate', 'image.generate', 'video.generate'].map(capabilityContract => ({
+          effectiveSelections: [{
             capabilityContract,
             state: 'ready',
-            resource: null,
+            resource: { oneofKind: 'local', local: { label: 'Choice ' + slotId } },
             reasons: [],
-          })),
+            capabilityProfile: {
+              detail, silentIgnoreFields: [],
+              inputRoles: [{ role: 'reference', mediaKind: 'image', maxItems: 2, carrierMode: 'artifact_only' }],
+            },
+          }],
         }
       } },
     }, signal: controller.signal, viewKey: 'current',
@@ -52,19 +66,19 @@ describe('Nimi runtime in the upstream workbench', () => {
       },
     }))
     runtime({ text: { streamTurn } })
-    await refreshPromptOptimizerNimiModels()
+    await refreshPromptOptimizerNimiModels(slots)
     const manager = createModelManager(new MemoryStorageProvider())
-    expect((await manager.getEnabledModels()).map(item => item.name)).toEqual(['text', compareSlot])
+    expect((await manager.getEnabledModels()).map(item => item.id)).toEqual(['text', 'review'])
     expect(createTextAdapterRegistry().getAllProviders().map(provider => provider.id)).toEqual(['nimi'])
     const llm = createLLMService(manager)
-    for (const config of ['text', compareSlot]) {
+    for (const config of ['text', 'review']) {
       await llm.sendMessageStreamWithTools([{ role: 'user', content: '测试' }], config,
         [{ type: 'function', function: { name: 'inspect' } }],
         { onToken: text => sequence.push(text), onToolCall: call => sequence.push(call.function.arguments),
           onComplete: result => { sequence.push(result!.content) }, onError: error => { throw error } })
     }
     expect(sequence).toEqual(['你好', 'terminal', '{"text":"你"}', '你好', '你好', 'terminal', '{"text":"你"}', '你好'])
-    expect(streamTurn.mock.calls.map(([input]: any[]) => input.selection.slotId)).toEqual(['text', compareSlot])
+    expect(streamTurn.mock.calls.map(([input]: any[]) => input.selection.slotId)).toEqual(['text', 'review'])
   })
 
   it('cancels a live stream and prevents completion after losing the session', async () => {
@@ -72,7 +86,7 @@ describe('Nimi runtime in the upstream workbench', () => {
     const controller = runtime({ text: { async streamTurn() { return {
       cancel, async *[Symbol.asyncIterator]() { yield { type: 'delta', text: 'A' }; yield { type: 'completed', finishReason: 'stop' } },
     } } } })
-    await refreshPromptOptimizerNimiModels()
+    await refreshPromptOptimizerNimiModels(slots)
     const onComplete = vi.fn()
     const manager = createModelManager(new MemoryStorageProvider())
     await expect(createLLMService(manager).sendMessageStream([{ role: 'user', content: 'Hi' }], 'text',
@@ -89,19 +103,22 @@ describe('Nimi runtime in the upstream workbench', () => {
       { artifactId: 'output', mimeType: 'image/png', bytes: new Uint8Array() },
     ] } })
     runtime({ artifacts: { uploadStream: upload, read: async () => ({ bytes: data, mimeType: 'image/png' }) }, scenarioJobs: { submit } })
-    await refreshPromptOptimizerNimiModels()
+    await refreshPromptOptimizerNimiModels(slots)
     const registry = createImageAdapterRegistry()
     const manager = createImageModelManager(new MemoryStorageProvider(), registry)
     const service = createImageService(manager, registry)
     const b64 = btoa(String.fromCharCode(...data))
-    const result = await service.generateMultiImage({ prompt: 'combine', configId: compareSlot, paramOverrides: { outputMimeType: 'image/png' },
+    const refs = Array.from({ length: 3 }, () => ({ b64, mimeType: 'image/png' }))
+    await expect(service.generateMultiImage({ prompt: 'combine', configId: 'image-compare', inputImages: refs })).rejects.toThrow()
+    expect(upload).not.toHaveBeenCalled()
+    const result = await service.generateMultiImage({ prompt: 'combine', configId: 'image-compare', paramOverrides: { outputMimeType: 'image/png' },
       inputImages: [{ b64, mimeType: 'image/png' }, { b64, mimeType: 'image/png' }] })
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({
       inputs: [
         { role: 'reference', ref: { artifactId: 'first' }, mediaKind: 'image' },
         { role: 'reference', ref: { artifactId: 'second' }, mediaKind: 'image' },
       ],
-    }), { selection: { slotId: compareSlot } })
+    }), { selection: { slotId: 'image-compare' } })
     expect(result.images[0]).toEqual({ b64, mimeType: 'image/png' })
   })
 
@@ -110,16 +127,19 @@ describe('Nimi runtime in the upstream workbench', () => {
     const lookupSubmission = vi.fn().mockResolvedValue({ job: { jobId: 'clip' } })
     runtime({ artifacts: { uploadStream: async () => ({ artifactId: 'frame' }) },
       scenarioJobs: { submit, lookupSubmission, get: async () => ({ job: { scenarioType: 'video-generate', status: 'running', reasonCode: 'action-executed' } }) } })
-    await refreshPromptOptimizerNimiModels()
+    await refreshPromptOptimizerNimiModels(slots)
     const service = createVideoService(new PreferenceService(new MemoryStorageProvider()))
-    const id = await service.create({ clientSubmissionId: 'local-run', model: compareSlot, modelId: compareSlot, prompt: 'move', params: { duration: 5 },
+    const spec = getVideoModelSpec('video', 'nimi')
+    expect(spec?.capabilities).toMatchObject({ text2video: false, firstFrame: true, firstLastFrame: false, maxReferenceImages: 0 })
+    expect(spec?.params).toEqual([expect.objectContaining({ key: 'duration', options: [5, 8] })])
+    const id = await service.create({ clientSubmissionId: 'local-run', model: 'video', modelId: 'video', prompt: 'move', params: { duration: 5 },
       references: [{ role: 'first_frame', url: 'data:image/png;base64,AQ==' }] })
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({
       type: 'video-generate',
       mode: 'i2v-first-frame',
       inputs: [{ role: 'first_frame', ref: { artifactId: 'frame' }, mediaKind: 'image' }],
       options: expect.objectContaining({ durationSeconds: 5 }),
-    }), { selection: { slotId: compareSlot }, clientSubmissionId: 'local-run' })
+    }), { selection: { slotId: 'video' }, clientSubmissionId: 'local-run' })
     expect(id).toBe('clip')
     expect(await service.query(id)).toMatchObject({ status: 'running', error: undefined })
     expect((await service.lookupSubmission!('local-run')).id).toBe(id)

@@ -63,7 +63,7 @@ import ThemeToggleUI from '../ThemeToggleUI.vue'
 import LanguageSwitchDropdown from '../LanguageSwitchDropdown.vue'
 import UpdaterIcon from '../UpdaterIcon.vue'
 
-const props = defineProps<{ workspacePath: string; appVersion: string; backupReminderDue?: boolean }>()
+const props = defineProps<{ workspacePath: string; appVersion: string; functionDefaults?: boolean; backupReminderDue?: boolean }>()
 const emit = defineEmits<{ action: [value: string] }>()
 const { t } = useI18n()
 const menu = ref(false)
@@ -102,7 +102,7 @@ const entries = [
   { action: 'favorites', label: 'nav.favorites', icon: '⭐' },
   { action: 'history', label: 'nav.history', icon: '📜' },
   { action: 'templates', label: 'nav.templates', icon: '📝' },
-  { action: 'models', label: 'nav.modelManager', icon: '⚙️' },
+  { action: 'models', label: props.functionDefaults ? 'modelManager.functionModels' : 'nav.modelManager', icon: '⚙️' },
   { action: 'variables', label: 'nav.variableManager', icon: '🔣' },
   { action: 'data', label: 'nav.dataManager', icon: '💾' },
 ]
