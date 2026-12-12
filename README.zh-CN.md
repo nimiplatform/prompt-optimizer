@@ -4,11 +4,11 @@
 
 ### 开发 Nimi 版
 
-使用 Node 24.22.3 与 pnpm 10.34.7。运行 `pnpm dev` 后，Home 会启动受监管的桌面窗口。要继续已有工作，先用 `pnpm exec nimi-app dev --list-registrations` 查看注册，再用 `pnpm exec nimi-app dev --resume <selector>` 打开对应工作区。
+使用 `package.json` 指定的 Node 和 pnpm 版本，执行 `pnpm install --frozen-lockfile`。运行 `pnpm dev` 启动受监督桌面，在窗口边缘的 Nimi 按钮中选择各对比列的模型。要继续已有工作，先用 `pnpm exec nimi-app dev --list-registrations` 查看注册，再用 `pnpm exec nimi-app dev --shell electron --resume <selector>` 打开对应工作区。
 
 Web 开发使用 `https://prompt-optimizer.localhost:4483`。为该主机名配置受信任的证书与私钥，设置 `NIMI_WEB_TLS_CERT` 和 `NIMI_WEB_TLS_KEY` 后运行 `pnpm dev:web`。正式账号登录还需要该来源获准。Hosted Web 发布构建使用 `https://prompt-optimizer.nimi.xyz`。
 
-类型检查与测试使用 `pnpm typecheck:nimi` 和 `pnpm exec nimi-app test`。各载体验收结果及多图输入所需的包版本见[验收报告](docs/nimi-acceptance.md)。
+桌面及网页构建前运行 `pnpm typecheck:nimi` 和 `pnpm run test:app`。要检查独立 MCP 服务，先执行 `pnpm run build:core`，再执行 `pnpm -C packages/mcp-server run test`。模型对比和有序参考图的复核方法见[验收指南](docs/nimi-acceptance.md)。
 
 <div align="center">
 

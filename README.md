@@ -4,11 +4,11 @@ This Nimi fork is based on [linshenkx/prompt-optimizer](https://github.com/linsh
 
 ### Developing the Nimi edition
 
-Use Node 24.22.3 and pnpm 10.34.7. Start the desktop workspace with `pnpm dev`; Home supervises the shared Electron carrier. To reopen existing work, use `pnpm exec nimi-app dev --list-registrations` and then `pnpm exec nimi-app dev --resume <selector>`.
+Use the Node and pnpm versions in `package.json` and run `pnpm install --frozen-lockfile`. Launch the supervised desktop with `pnpm dev`. Choose the models for each comparison column from the Nimi button at the edge of the window. To reopen existing work, use `pnpm exec nimi-app dev --list-registrations` and `pnpm exec nimi-app dev --shell electron --resume <selector>`.
 
 For Web, configure a trusted certificate and key for `prompt-optimizer.localhost` using `NIMI_WEB_TLS_CERT` and `NIMI_WEB_TLS_KEY`, then run `pnpm dev:web`. The development origin is `https://prompt-optimizer.localhost:4483`. Official sign-in also requires admission of that exact source. The hosted release build targets `https://prompt-optimizer.nimi.xyz`.
 
-Run `pnpm typecheck:nimi` and `pnpm exec nimi-app test` for the Nimi edition. Release and acceptance results, including the package combination for ordered image inputs, are recorded in the [acceptance report](docs/nimi-acceptance.md).
+Run `pnpm typecheck:nimi` and `pnpm run test:app` before building the desktop or hosted bundle. To verify the separate MCP service, build the core package with `pnpm run build:core` and run `pnpm -C packages/mcp-server run test`. See the [acceptance guide](docs/nimi-acceptance.md) for comparisons and ordered reference images.
 
 <div align="center">
 
@@ -450,4 +450,4 @@ If this project is helpful to you, please consider giving it a Star ⭐️
 
 - Submit an Issue
 - Create a Pull Request
-- Join the discussion group 
+- Join the discussion group
