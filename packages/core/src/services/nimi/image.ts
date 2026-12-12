@@ -94,7 +94,7 @@ export const nimiImageAdapter: IImageProviderAdapter = {
           mediaKind: 'image' as const,
         })),
       }),
-    }, { selection: { slotId: config.modelId } })
+    }, { selection: selected.selection })
     scope.signal.throwIfAborted()
     let job = submitted
     if (['submitted', 'queued', 'running'].includes(job.status)) {

@@ -38,7 +38,7 @@ async function refreshModels() {
   try {
     const updated = await refreshPromptOptimizerNimiModels(shell.bootstrap.aiSlots ?? [])
     if (current !== scope.value || current.signal.aborted || !updated) return
-    modelError.value = false
+    modelError.value = updated === 'partial'
     window.dispatchEvent(new Event('nimi-models-updated'))
   } catch {
     if (current === scope.value && !current.signal.aborted) modelError.value = true
@@ -87,7 +87,7 @@ onBeforeUnmount(() => {
         {{ locale.startsWith('zh') ? '可继续编辑草稿，重连主电脑后再保存或运行。' : 'Keep editing your draft. Reconnect to your PC to save or run it.' }}
       </p>
       <p v-else-if="modelError" role="alert" class="workspace-notice">
-        {{ locale.startsWith('zh') ? '无法读取可用模型。' : 'Could not load available models.' }}
+        {{ locale.startsWith('zh') ? '部分模型设置加载失败。' : 'Some model settings could not be loaded.' }}
         <button type="button" @click="refreshModels">{{ t('common.retry') }}</button>
       </p>
     </template>

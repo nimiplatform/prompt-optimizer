@@ -33,15 +33,16 @@ export function requireNimiScope(): NimiAppScope {
 export async function refreshPromptOptimizerNimiModels(slots: NonNullable<NimiShellBootstrap['aiSlots']>) {
   const scope = requireNimiScope()
   const sequence = ++refreshSequence
-  const entries = await Promise.all(slots.map(async ({ slotId, label, capabilityContract }) => ({
+  const results = await Promise.allSettled(slots.map(async ({ slotId, label, capabilityContract }) => ({
     slotId,
     label: label ?? slotId,
     capability: capabilityContract,
     snapshot: await scope.client.aiConfig.get({ slotId }),
   })))
-  if (scope.signal.aborted || sequence !== refreshSequence || currentScope?.() !== scope) return false
+  if (scope.signal.aborted || sequence !== refreshSequence || currentScope?.() !== scope) return null
+  const entries = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
   catalog = { scope, entries }
-  return true
+  return entries.length === slots.length ? 'complete' : 'partial'
 }
 
 function selectionResourceLabel(selection: NimiAIConfigEffectiveSelection): string {
@@ -63,7 +64,15 @@ export function nimiConfigurations(capability: string) {
     if (!slot) return []
     const resourceLabel = selectionResourceLabel(slot)
     const name = resourceLabel ? label + ' · ' + resourceLabel : label
-    return [{ id: slotId, name, enabled: slot.state === 'ready', slot }]
+    const selection = {
+      slotId,
+      ...(snapshot.revision !== '0' && { expectedRevision: snapshot.revision }),
+      ...(slot.resource?.oneofKind === 'local' && slot.localLoadoutRevision && {
+        expectedLocalLoadoutRef: slot.resource.local.loadoutRef,
+        expectedLocalLoadoutRevision: slot.localLoadoutRevision,
+      }),
+    }
+    return [{ id: slotId, name, enabled: slot.state === 'ready', slot, selection }]
   })
 }
 

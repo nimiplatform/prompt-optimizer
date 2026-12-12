@@ -5,7 +5,7 @@ import type { NimiAppScope, NimiAppSessionSnapshot, NimiShellElement, NimiShellS
 import Workspace from '../../nimi/Workspace.vue'
 
 const { readModels, saveDrafts } = vi.hoisted(() => ({
-  readModels: vi.fn(async () => true), saveDrafts: vi.fn(async () => true),
+  readModels: vi.fn(async (): Promise<'complete' | 'partial'> => 'complete'), saveDrafts: vi.fn(async () => true),
 }))
 vi.mock('@prompt-optimizer/core', () => ({ refreshPromptOptimizerNimiModels: readModels }))
 vi.mock('@prompt-optimizer/ui', () => ({
@@ -71,7 +71,7 @@ function createMockShell(initialSnapshot: NimiAppSessionSnapshot) {
 }
 
 it('keeps the admitted workspace and saves offline edits after a connection replacement', async () => {
-  const loading = Promise.withResolvers<boolean>()
+  const loading = Promise.withResolvers<'complete' | 'partial'>()
   readModels.mockClear().mockImplementationOnce(() => loading.promise)
   saveDrafts.mockClear()
   const signal = new AbortController().signal
@@ -95,7 +95,10 @@ it('keeps the admitted workspace and saves offline edits after a connection repl
     buttons[1].click()
     expect(shell.openModelDrawer).toHaveBeenLastCalledWith('image')
 
-    loading.resolve(true)
+    loading.resolve('partial')
+    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).toBeTruthy())
+    root.querySelector<HTMLButtonElement>('[role="alert"] button')!.click()
+    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).toBeNull())
     const draft = root.querySelector('textarea')!
     draft.value = 'Keep this draft'
     update({

@@ -21,7 +21,7 @@ const slots = ai_slots.map(({ slot_id, capability_contract, label }) => ({
   slotId: slot_id, capabilityContract: capability_contract, label,
 }))
 
-function runtime(ai: object) {
+function runtime(ai: object, beforeRead?: (id: string) => string) {
   const controller = new AbortController()
   const scope = {
     client: {
@@ -34,11 +34,12 @@ function runtime(ai: object) {
           ? { oneofKind: 'image', image: { supportedAspectRatios: ['3:2'], supportsSeed: false } }
           : { oneofKind: 'text', text: { toolUse: { supportsSingleCall: true } } }
         return {
-          revision: '1',
+          revision: beforeRead?.(slotId) ?? '1',
           effectiveSelections: [{
             capabilityContract,
             state: 'ready',
-            resource: { oneofKind: 'local', local: { label: 'Choice ' + slotId } },
+            resource: { oneofKind: 'local', local: { label: 'Choice ' + slotId, loadoutRef: 'local-' + slotId } },
+            localLoadoutRevision: '6',
             reasons: [],
             capabilityProfile: {
               detail, silentIgnoreFields: [],
@@ -78,7 +79,23 @@ describe('Nimi runtime in the upstream workbench', () => {
           onComplete: result => { sequence.push(result!.content) }, onError: error => { throw error } })
     }
     expect(sequence).toEqual(['你好', 'terminal', '{"text":"你"}', '你好', '你好', 'terminal', '{"text":"你"}', '你好'])
-    expect(streamTurn.mock.calls.map(([input]: any[]) => input.selection.slotId)).toEqual(['text', 'review'])
+    expect(streamTurn.mock.calls.map(([input]: any[]) => input.selection)).toEqual(['text', 'review'].map(slotId => ({
+      slotId, expectedRevision: '1', expectedLocalLoadoutRef: 'local-' + slotId, expectedLocalLoadoutRevision: '6',
+    })))
+  })
+
+  it('keeps the main rewrite available and drops stale options when a comparison cannot be refreshed', async () => {
+    let offline = false
+    runtime({}, slotId => {
+      if (offline && slotId === 'review') throw new Error('Comparison unavailable')
+      return '1'
+    })
+    await refreshPromptOptimizerNimiModels(slots)
+    const manager = createModelManager(new MemoryStorageProvider())
+    expect((await manager.getEnabledModels()).map(item => item.id)).toEqual(['text', 'review'])
+    offline = true
+    expect(await refreshPromptOptimizerNimiModels(slots)).toBe('partial')
+    expect((await manager.getEnabledModels()).map(item => item.id)).toEqual(['text'])
   })
 
   it('cancels a live stream and prevents completion after losing the session', async () => {
@@ -118,15 +135,20 @@ describe('Nimi runtime in the upstream workbench', () => {
         { role: 'reference', ref: { artifactId: 'first' }, mediaKind: 'image' },
         { role: 'reference', ref: { artifactId: 'second' }, mediaKind: 'image' },
       ],
-    }), { selection: { slotId: 'image-compare' } })
+    }), { selection: { slotId: 'image-compare', expectedRevision: '1', expectedLocalLoadoutRef: 'local-image-compare', expectedLocalLoadoutRevision: '6' } })
     expect(result.images[0]).toEqual({ b64, mimeType: 'image/png' })
   })
 
   it('submits a configured video job with frame roles and queries its status without a provider key', async () => {
     const submit = vi.fn().mockResolvedValue({ job: { jobId: 'clip', status: 'queued', submissionOutcome: 'not-dispatched', reasonCode: 'action-executed' } })
     const lookupSubmission = vi.fn().mockResolvedValue({ job: { jobId: 'clip' } })
-    runtime({ artifacts: { uploadStream: async () => ({ artifactId: 'frame' }) },
-      scenarioJobs: { submit, lookupSubmission, get: async () => ({ job: { scenarioType: 'video-generate', status: 'running', reasonCode: 'action-executed' } }) } })
+    let revision = '1'
+    runtime({ artifacts: { uploadStream: async () => {
+      revision = '2'
+      await refreshPromptOptimizerNimiModels(slots)
+      return { artifactId: 'frame' }
+    } },
+      scenarioJobs: { submit, lookupSubmission, get: async () => ({ job: { scenarioType: 'video-generate', status: 'running', reasonCode: 'action-executed' } }) } }, () => revision)
     await refreshPromptOptimizerNimiModels(slots)
     const service = createVideoService(new PreferenceService(new MemoryStorageProvider()))
     const spec = getVideoModelSpec('video', 'nimi')
@@ -139,7 +161,7 @@ describe('Nimi runtime in the upstream workbench', () => {
       mode: 'i2v-first-frame',
       inputs: [{ role: 'first_frame', ref: { artifactId: 'frame' }, mediaKind: 'image' }],
       options: expect.objectContaining({ durationSeconds: 5 }),
-    }), { selection: { slotId: 'video' }, clientSubmissionId: 'local-run' })
+    }), { selection: { slotId: 'video', expectedRevision: '1', expectedLocalLoadoutRef: 'local-video', expectedLocalLoadoutRevision: '6' }, clientSubmissionId: 'local-run' })
     expect(id).toBe('clip')
     expect(await service.query(id)).toMatchObject({ status: 'running', error: undefined })
     expect((await service.lookupSubmission!('local-run')).id).toBe(id)

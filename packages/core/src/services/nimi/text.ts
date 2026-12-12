@@ -1,5 +1,5 @@
 import type { NimiAppScope } from '@nimiplatform/app-shell'
-import type { NimiAIConfigEffectiveSelection } from '@nimiplatform/sdk/ai'
+import type { NimiAIConfigEffectiveSelection, NimiAppAIConfigSelection } from '@nimiplatform/sdk/ai'
 import type {
   NimiLocalAppFunctionTool,
   NimiLocalAppTextMessage,
@@ -89,8 +89,9 @@ function textSpec(config: TextModelConfig, messages: readonly NimiLocalAppTextMe
 }
 
 function slotSelection(config: TextModelConfig) {
-  const slotId = config.modelMeta.id || config.modelId || config.id
-  return slotId ? { slotId } : undefined
+  const selected = nimiConfigurations('text.generate').find(item => item.id === config.modelMeta.id)
+  if (!selected?.enabled) throw new Error('Choose an available text model with the Nimi button.')
+  return selected.selection
 }
 
 function toolCall(id: string, name: string, args: unknown): ToolCall {
@@ -106,11 +107,11 @@ function usage(value: { promptTokens?: number; completionTokens?: number; totalT
     cachedInputTokens: value.cachedInputTokens ?? null, totalTokens: value.totalTokens ?? null } : undefined
 }
 
-async function execute(scope: NimiAppScope, spec: NimiLocalAppTextTurnSpecInput, selection?: { readonly slotId: string }): Promise<LLMResponse> {
+async function execute(scope: NimiAppScope, spec: NimiLocalAppTextTurnSpecInput, selection: NimiAppAIConfigSelection): Promise<LLMResponse> {
   scope.signal.throwIfAborted()
   const { output } = await scope.client.ai.scenario.execute(
     { type: 'text-generate', ...spec },
-    { signal: scope.signal, ...(selection ? { selection } : {}) },
+    { signal: scope.signal, selection },
   )
   scope.signal.throwIfAborted()
   if (output.type !== 'text-generate') throw new Error('Nimi returned a different result type.')
@@ -127,14 +128,14 @@ async function execute(scope: NimiAppScope, spec: NimiLocalAppTextTurnSpecInput,
 async function stream(
   scope: NimiAppScope,
   spec: NimiLocalAppTextTurnSpecInput,
-  selection: { readonly slotId: string } | undefined,
+  selection: NimiAppAIConfigSelection,
   callbacks: StreamHandlers,
 ) {
   const signal = callbacks.signal ? AbortSignal.any([scope.signal, callbacks.signal]) : scope.signal
   signal.throwIfAborted()
   const events = await scope.client.ai.text.streamTurn({
     ...spec,
-    ...(selection ? { selection } : {}),
+    selection,
   })
   const cancel = () => { void events.cancel().catch(() => {}) }
   signal.addEventListener('abort', cancel, { once: true })
@@ -185,6 +186,7 @@ async function imageInput(scope: NimiAppScope, request: ImageUnderstandingReques
 
 async function understandVideo(request: VideoUnderstandingRequest, config: TextModelConfig) {
   const scope = requireNimiScope()
+  const selection = slotSelection(config)
   let bytes: Uint8Array
   if (request.video.kind === 'inline') {
     if (request.video.mimeType !== 'video/mp4') throw new Error('Nimi video understanding requires an MP4 file.')
@@ -202,7 +204,7 @@ async function understandVideo(request: VideoUnderstandingRequest, config: TextM
   const { artifactId } = await scope.client.ai.artifacts.uploadStream({ body: bytes, mimeType: 'video/mp4', signal: scope.signal })
   return execute(scope, textSpec(config, [{ role: 'user', text: '', parts: [
     { type: 'text', text: request.prompt }, { type: 'artifact-ref', artifactId, mediaType: 'video/mp4' },
-  ] }]), slotSelection(config))
+  ] }]), selection)
 }
 
 export const nimiTextAdapter: ITextProviderAdapter = {
@@ -216,11 +218,13 @@ export const nimiTextAdapter: ITextProviderAdapter = {
   sendVideoUnderstanding: understandVideo,
   async sendImageUnderstanding(request, config) {
     const scope = requireNimiScope()
-    return execute(scope, await imageInput(scope, request, config, scope.signal), slotSelection(config))
+    const selection = slotSelection(config)
+    return execute(scope, await imageInput(scope, request, config, scope.signal), selection)
   },
   async sendImageUnderstandingStream(request, config, callbacks) {
     const scope = requireNimiScope()
     const signal = callbacks.signal ? AbortSignal.any([scope.signal, callbacks.signal]) : scope.signal
-    await stream(scope, await imageInput(scope, request, config, signal), slotSelection(config), callbacks)
+    const selection = slotSelection(config)
+    await stream(scope, await imageInput(scope, request, config, signal), selection, callbacks)
   },
 }

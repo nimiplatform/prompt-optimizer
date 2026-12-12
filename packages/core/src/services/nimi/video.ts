@@ -50,23 +50,21 @@ export function nimiVideoSpecs(): VideoModelSpec[] {
   })
 }
 
-function videoConfigs(): VideoModelSummary[] {
-  return nimiConfigurations('video.generate').map(({ id, name, enabled }) => ({
-    id, name, enabled, configured: enabled, keySource: 'none', modelId: id, baseURL: '', providerId: 'nimi',
-  }))
-}
 function videoConfig(id?: string) {
-  const configs = videoConfigs()
+  const configs = nimiConfigurations('video.generate')
   const config = id ? configs.find(entry => entry.id === id) : configs[0]
   if (!config) throw new Error('Select a Nimi configuration for video generation.')
   return config
 }
+function videoSummary({ id, name, enabled }: ReturnType<typeof videoConfig>): VideoModelSummary {
+  return { id, name, enabled, configured: enabled, keySource: 'none', modelId: id, baseURL: '', providerId: 'nimi' }
+}
 
 const statuses = { submitted: 'queued', queued: 'queued', running: 'running', failed: 'failed', canceled: 'cancelled', timeout: 'expired', completed: 'succeeded' } as const satisfies Record<string, VideoTaskStatus>
 export const nimiVideoService: VideoService = {
-  async listModels() { return videoConfigs() },
-  async model(id) { return videoConfig(id) },
-  async getConfig(id) { return { ...videoConfig(id), apiKey: '' } },
+  async listModels() { return nimiConfigurations('video.generate').map(videoSummary) },
+  async model(id) { return videoSummary(videoConfig(id)) },
+  async getConfig(id) { return { ...videoSummary(videoConfig(id)), apiKey: '' } },
   async saveConfig() { editInNimi() }, async setEnabled() { editInNimi() }, async removeConfig() { editInNimi() },
   async testConnection(id) {
     const scope = requireNimiScope()
@@ -102,7 +100,7 @@ export const nimiVideoService: VideoService = {
       mode: mode === 'text2video' ? 't2v' : mode === 'references' ? 'i2v-reference' : inputs.length === 2 ? 'i2v-first-last' : 'i2v-first-frame',
       options: { resolution: String(input.params.resolution ?? ''), ratio: String(input.params.ratio ?? ''),
         ...(typeof input.params.duration === 'number' && { durationSeconds: input.params.duration }) },
-    }, { selection: { slotId: config.id }, ...(input.clientSubmissionId && { clientSubmissionId: input.clientSubmissionId }) })
+    }, { selection: config.selection, ...(input.clientSubmissionId && { clientSubmissionId: input.clientSubmissionId }) })
     scope.signal.throwIfAborted()
     // A submitted/queued Runtime job legitimately has not dispatched to its
     // provider yet. Its stable ID is needed for every later status lookup.
