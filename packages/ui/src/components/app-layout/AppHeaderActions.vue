@@ -51,7 +51,7 @@
         <ActionButtonUI
             icon="⚙️"
             class="nav-config-action"
-            :text="$t(functionDefaults ? 'modelManager.functionModels' : 'nav.modelManager')"
+            :text="$t(functionDefaults ? 'modelManager.taskAssignments' : 'nav.modelManager')"
             @click="emit('open-model-manager')"
             type="default"
             size="medium"

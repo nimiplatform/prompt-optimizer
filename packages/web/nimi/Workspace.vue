@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NModal } from 'naive-ui'
-import type { NimiShellElement } from '@nimiplatform/app-shell'
+import type { NimiShellElement, NimiShellEvents } from '@nimiplatform/app-shell'
 import { refreshPromptOptimizerNimiModels } from '@prompt-optimizer/core'
 import { FunctionModelManagerUI, PromptOptimizerApp, runtimeAvailableKey } from '@prompt-optimizer/ui'
 
@@ -21,6 +21,7 @@ const workspace = ref<InstanceType<typeof PromptOptimizerApp>>()
 let admittedView: string | null = null
 const changingView = ref(false)
 const modelError = ref(false)
+const invalidSelection = ref(false)
 
 function sync() {
   snapshot.value = shell.snapshot
@@ -28,15 +29,32 @@ function sync() {
 }
 
 function configureModel(tab: 'text' | 'image' | 'video', configId?: string) {
-  const slot = shell.bootstrap.aiSlots?.find(item => item.slotId === configId && item.capabilityContract === tab + '.generate')
-  shell.openModelDrawer(slot?.slotId ?? tab)
+  invalidSelection.value = false
+  if (!shell.scope || shell.scope.signal.aborted) {
+    shell.openCenter({ section: 'account' })
+    return
+  }
+  const slots = shell.bootstrap.aiSlots?.filter(item => item.capabilityContract === tab + '.generate') ?? []
+  if (configId === undefined) {
+    shell.openCenter(slots.length === 1 ? { section: 'models', slotId: slots[0].slotId } : { section: 'models' })
+    return
+  }
+  if (!slots.some(slot => slot.slotId === configId)) {
+    invalidSelection.value = true
+    return
+  }
+  shell.openCenter({ section: 'models', slotId: configId })
 }
 
-async function refreshModels() {
+function onSlotChange({ detail }: NimiShellEvents['nimi:slot-change']) {
+  if (shell.bootstrap.aiSlots?.some(slot => slot.slotId === detail.slotId)) void refreshModels(detail.slotId)
+}
+
+async function refreshModels(changedSlotId?: string) {
   const current = scope.value
   if (!current || changingView.value) return
   try {
-    const updated = await refreshPromptOptimizerNimiModels(shell.bootstrap.aiSlots ?? [])
+    const updated = await refreshPromptOptimizerNimiModels(shell.bootstrap.aiSlots ?? [], changedSlotId)
     if (current !== scope.value || current.signal.aborted || !updated) return
     modelError.value = updated === 'partial'
     window.dispatchEvent(new Event('nimi-models-updated'))
@@ -68,7 +86,7 @@ watch(scope, current => {
 onMounted(() => {
   shell.addEventListener('nimi:state-change', sync)
   shell.addEventListener('nimi:scope-change', sync)
-  shell.addEventListener('nimi:slot-change', refreshModels)
+  shell.addEventListener('nimi:slot-change', onSlotChange)
   sync()
   void refreshModels()
 })
@@ -76,7 +94,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   shell.removeEventListener('nimi:state-change', sync)
   shell.removeEventListener('nimi:scope-change', sync)
-  shell.removeEventListener('nimi:slot-change', refreshModels)
+  shell.removeEventListener('nimi:slot-change', onSlotChange)
 })
 </script>
 
@@ -88,14 +106,18 @@ onBeforeUnmount(() => {
       </p>
       <p v-else-if="modelError" role="alert" class="workspace-notice">
         {{ locale.startsWith('zh') ? '部分模型设置加载失败。' : 'Some model settings could not be loaded.' }}
-        <button type="button" @click="refreshModels">{{ t('common.retry') }}</button>
+        <button type="button" @click="refreshModels()">{{ t('common.retry') }}</button>
+      </p>
+      <p v-else-if="invalidSelection" role="alert" class="workspace-notice">
+        {{ t('modelManager.invalidTaskModel') }}
+        <button type="button" @click="invalidSelection = false; shell.openCenter({ section: 'models' })">Nimi Center</button>
       </p>
     </template>
-    <template #models="{ show, close }">
-      <NModal :show="show" preset="card" :title="t('modelManager.functionModels')"
+    <template #models="{ show, tab, close }">
+      <NModal v-if="tab === 'function'" :show="show" preset="card" :title="t('modelManager.taskAssignments')"
         style="width: min(36rem, calc(100vw - 2rem)); max-height: 85dvh; overflow: auto"
         @update:show="visible => { if (!visible) close() }">
-        <FunctionModelManagerUI v-if="show" />
+        <FunctionModelManagerUI v-if="show" task-assignments />
       </NModal>
     </template>
   </PromptOptimizerApp>

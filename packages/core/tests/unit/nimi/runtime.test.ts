@@ -3,7 +3,7 @@ import { load } from 'js-yaml'
 import { getVideoModelSpec } from '../../../src/services/video-model/catalog'
 import { describe, expect, it, vi } from 'vitest'
 import type { NimiAppScope } from '@nimiplatform/app-shell'
-import { installPromptOptimizerNimi, refreshPromptOptimizerNimiModels } from '../../../src/services/nimi/session'
+import { installPromptOptimizerNimi, nimiConfigurations, refreshPromptOptimizerNimiModels } from '../../../src/services/nimi/session'
 import { createModelManager } from '../../../src/services/model/manager'
 import { createImageModelManager } from '../../../src/services/image-model/manager'
 import { createImageAdapterRegistry } from '../../../src/services/image/adapters/registry'
@@ -27,7 +27,7 @@ const slots = ai_slots.map(({ slot_id, capability_contract, label }) => ({
   slotId: slot_id, capabilityContract: capability_contract, label,
 }))
 
-function runtime(ai: object, beforeRead?: (id: string) => string) {
+function runtime(ai: object, beforeRead?: (id: string) => string | Promise<string>) {
   const controller = new AbortController()
   const scope = {
     client: {
@@ -40,7 +40,7 @@ function runtime(ai: object, beforeRead?: (id: string) => string) {
           ? { oneofKind: 'image', image: { supportedAspectRatios: ['3:2'], supportsSeed: false } }
           : { oneofKind: 'text', text: { toolUse: { supportsSingleCall: true } } }
         return {
-          revision: beforeRead?.(slotId) ?? '1',
+          revision: await beforeRead?.(slotId) ?? '1',
           effectiveSelections: [{
             capabilityContract,
             state: 'ready',
@@ -160,6 +160,30 @@ describe('Nimi runtime in the upstream workbench', () => {
     expect(streamTurn.mock.calls.map(([input]: any[]) => input.selection)).toEqual(['text', 'review'].map(slotId => ({
       slotId, expectedRevision: '1', expectedLocalLoadoutRef: 'local-' + slotId, expectedLocalLoadoutRevision: '6',
     })))
+  })
+
+  it('merges updates to independent columns and ignores a late revision of the same slot', async () => {
+    const reads: string[] = []
+    let finish!: (value: string) => void
+    const pending = new Promise<string>(resolve => { finish = resolve })
+    let updating = false
+    runtime({}, id => {
+      if (!updating) return '1'
+      reads.push(id)
+      return reads.length === 1 ? pending : String(reads.length + 1)
+    })
+    await refreshPromptOptimizerNimiModels(slots)
+    updating = true
+    const stale = refreshPromptOptimizerNimiModels(slots, 'review')
+    const image = refreshPromptOptimizerNimiModels(slots, 'image-compare')
+    const current = refreshPromptOptimizerNimiModels(slots, 'review')
+    expect(await current).toBe('complete')
+    finish('2')
+    expect(await image).toBeNull()
+    expect(await stale).toBeNull()
+    expect(reads).toEqual(['review', 'image-compare', 'review'])
+    expect(nimiConfigurations('text.generate').map(item => item.selection.expectedRevision)).toEqual(['1', '4'])
+    expect(nimiConfigurations('image.generate').map(item => item.selection.expectedRevision)).toEqual(['1', '3'])
   })
 
   it('keeps the main rewrite available and drops stale options when a comparison cannot be refreshed', async () => {

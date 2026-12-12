@@ -18,14 +18,14 @@
           <ChevronDown class="text-model-selector__chevron" :size="14" :class="{ rotated: open }" />
         </button>
       </template>
-      <section ref="menu" class="text-model-menu" :style="[colors, { '--selector-list-height': listHeight + 'px' }]" role="dialog" :aria-label="ariaLabel || t('model.selector.choose')"
+      <section ref="menu" class="text-model-menu" :style="[colors, { '--selector-list-height': listHeight + 'px' }]" role="dialog" :aria-label="ariaLabel || t(nimi ? 'model.select.placeholder' : 'model.selector.choose')"
         @keydown="navigate">
         <div class="text-model-menu__search" data-header>
           <NButton v-if="expanded" quaternary size="small" :aria-label="t('model.selector.back')" @click="expanded = ''; query = ''">
             <template #icon><ArrowLeft /></template>
           </NButton>
-          <NInput ref="searchInput" v-model:value="query" clearable size="small" :placeholder="t('model.selector.search')"
-            :input-props="{ 'aria-label': t('model.selector.search') }">
+          <NInput ref="searchInput" v-model:value="query" clearable size="small" :placeholder="searchLabel"
+            :input-props="{ 'aria-label': searchLabel }">
             <template #prefix><Search :size="15" /></template>
           </NInput>
         </div>
@@ -37,8 +37,8 @@
               <span>{{ group.label }}</span>
               <span v-if="showModelTypes && group.kind" class="text-model-menu__kind"><component :is="kindIcon(group.kind)" :size="13" aria-hidden="true" />{{ kindLabel(group.kind) }}</span>
               <button v-if="group.configurable" type="button" class="text-model-menu__configure"
-                :aria-label="t('model.selector.manage') + ' ' + group.label"
-                @click="configure(group.value)">{{ t('model.selector.configuration') }}</button>
+                :aria-label="t(nimi ? 'model.select.configure' : 'model.selector.manage') + ' ' + group.label"
+                @click="configure(group.value)">{{ t(nimi ? 'model.select.configure' : 'model.selector.configuration') }}</button>
             </div>
             <button v-for="model in group.visible" :key="model.value" type="button" data-model-choice
               class="text-model-menu__choice" :class="{ 'is-selected': modelValue === model.value }"
@@ -60,7 +60,7 @@
           <div v-if="hasPopoverParameters()" class="text-model-menu__parameters"><slot name="parameters" /></div>
           <footer v-if="(clearable && modelValue) || showConfigAction" class="text-model-menu__footer">
             <button v-if="clearable && modelValue" type="button" @click="choose('')">{{ clearLabel || t('model.selector.clear') }}</button>
-            <button v-if="showConfigAction" type="button" @click="configure()">{{ configActionLabel || t('model.selector.manage') }}</button>
+            <button v-if="showConfigAction" type="button" @click="configure()">{{ nimi ? 'Nimi Center' : configActionLabel || t('model.selector.manage') }}</button>
           </footer>
         </div>
       </section>
@@ -74,6 +74,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useSlots, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isPromptOptimizerNimi } from '@prompt-optimizer/core'
 import { NButton, NInput, NPopover, useThemeVars } from 'naive-ui'
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Image as ImageIcon, MessageSquareText, Search } from '@lucide/vue'
 import { useSelectMenuViewport } from '../composables/ui/useSelectMenuViewport'
@@ -103,6 +104,8 @@ const emit = defineEmits<{
   config: [id?: string]; retry: [id: string]
 }>()
 const { t } = useI18n()
+const nimi = isPromptOptimizerNimi()
+const searchLabel = computed(() => t(nimi ? 'model.selector.searchModels' : 'model.selector.search'))
 const theme = useThemeVars()
 const open = ref(false)
 const query = ref('')
@@ -126,7 +129,7 @@ const kindIcon = (kind?: ModelSelectorKind) => kind === 'image' ? ImageIcon : Me
 const selectionTitle = computed(() => [props.showModelTypes && selectedKind.value ? kindLabel(selectedKind.value) : '', props.selectedLabel, props.selectedConfig].filter(Boolean).join(' · '))
 const sharedModelName = computed(() => !!props.selectedLabel && props.groups.filter(group =>
   group.choices.some(model => model.label === props.selectedLabel)).length > 1)
-const triggerLabel = computed(() => [props.ariaLabel || t('model.selector.choose'), ...(props.showModelTypes && selectedKind.value ? [kindLabel(selectedKind.value), props.selectedLabel] : [])].filter(Boolean).join(' · '))
+const triggerLabel = computed(() => [props.ariaLabel || t(nimi ? 'model.select.placeholder' : 'model.selector.choose'), ...(props.showModelTypes && selectedKind.value ? [kindLabel(selectedKind.value), props.selectedLabel] : [])].filter(Boolean).join(' · '))
 const colors = computed(() => ({
   '--selector-text': theme.value.textColor2, '--selector-muted': theme.value.textColor3,
   '--selector-border': theme.value.borderColor, '--selector-bg': theme.value.inputColor,

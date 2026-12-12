@@ -56,7 +56,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string]; 'update:show': [value: boolean]; focus: []; config: [id?: string] }>()
 const services = inject<Ref<AppServices | null>>('services', ref(null))
 const addConnection = inject<((tab: 'text') => Promise<void>) | null>('addModelConnection', null)
-const openModelManager = inject<((tab: 'text', configId: string) => void | Promise<void>) | null>('openModelManager', null)
+const openModelManager = inject<((tab: 'text', configId?: string) => void | Promise<void>) | null>('openModelManager', null)
 const open = ref(false)
 const options = computed(() => unref(props.options) || [])
 // Nimi has one active model per slot. The shell already refreshes these options.
@@ -165,6 +165,9 @@ function choose(value: string) {
 }
 async function configure(id?: string) {
   if (id && props.additionalGroups?.some(group => group.value === id)) emit('config', id)
+  // Arena keeps the column's kind and configuration even if that choice disappears from the menu.
+  else if (nimi && id === undefined && props.additionalGroups !== undefined) emit('config')
+  else if (nimi && openModelManager) await openModelManager('text', id ?? (configId.value || undefined))
   else if (id && openModelManager) await openModelManager('text', id)
   else if (!groups.value.length && addConnection) await addConnection('text')
   else emit('config')

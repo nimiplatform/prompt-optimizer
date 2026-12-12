@@ -109,6 +109,9 @@ const messages = {
     "textModels": "Text",
     "imageModels": "Image",
     "functionModels": "Function Defaults",
+    "taskAssignments": "Task assignments",
+    "assignmentHint": "Choose which configured model handles each task. You can change the models in Nimi Center.",
+    "invalidTaskModel": "Choose another model for this task.",
     "functions": "Defaults",
     "modelList": "Connections",
     "testConnection": "Test Connection",
@@ -312,6 +315,7 @@ const messages = {
   },
   "model": {
     "selector": {
+      "searchModels": "Search models",
       "textGeneration": "Text generation",
       "imageGeneration": "Image generation",
       "clear": "Clear selection",

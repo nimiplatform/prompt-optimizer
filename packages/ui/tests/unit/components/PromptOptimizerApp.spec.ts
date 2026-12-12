@@ -49,6 +49,25 @@ async function setup() {
   return { saved, pinia, text, evaluateStream }
 }
 
+it('keeps task assignments local and delegates only model edits to the host', async () => {
+  const { pinia } = await setup()
+  const configureModel = vi.fn()
+  const wrapper = shallowMount(PromptOptimizerApp, {
+    props: { configureModel },
+    global: { plugins: [pinia, router] },
+  })
+  try {
+    await wrapper.vm.openModelManager('function')
+    expect(configureModel).not.toHaveBeenCalled()
+    await wrapper.vm.openModelManager('image', 'image-compare')
+    await wrapper.vm.openModelManager('text', 'review')
+    expect(configureModel.mock.calls).toEqual([['image', 'image-compare'], ['text', 'review']])
+  } finally {
+    wrapper.unmount()
+    await flushPromises()
+  }
+})
+
 it('preserves restored Nimi workspace choices when the root refreshes a partial model list', async () => {
   const { saved, pinia, text } = await setup()
   const encoded = encodeTextModelSelection('text', 'text', { temperature: 0.25 })

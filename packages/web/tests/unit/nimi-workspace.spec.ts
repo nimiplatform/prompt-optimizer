@@ -17,8 +17,10 @@ vi.mock('@prompt-optimizer/ui', () => ({
       expose({ saveDrafts })
       return () => h('div', [
         slots.connection?.(), h('textarea', { 'aria-label': 'Draft' }),
-        h('button', { onClick: () => props.configureModel('text', 'review') }, 'Compare'),
-        h('button', { onClick: () => props.configureModel('image', 'review') }, 'Image'),
+        ...[
+          ['text', 'review'], ['text', 'text'], ['image', 'image-compare'], ['image', 'image'], ['video', 'video'],
+          ['image', 'review'], ['text', 'missing'], ['image', ''], ['text'], ['video'],
+        ].map(([tab, id]) => h('button', { onClick: () => props.configureModel(tab, id) }, id ?? tab)),
       ])
     },
   }),
@@ -37,6 +39,8 @@ function createMockShell(initialSnapshot: NimiAppSessionSnapshot) {
       { slotId: 'text', capabilityContract: 'text.generate' },
       { slotId: 'review', capabilityContract: 'text.generate' },
       { slotId: 'image', capabilityContract: 'image.generate' },
+      { slotId: 'image-compare', capabilityContract: 'image.generate' },
+      { slotId: 'video', capabilityContract: 'video.generate' },
     ] },
     get snapshot() { return currentSnapshot },
     get scope() { return getScope() },
@@ -48,7 +52,7 @@ function createMockShell(initialSnapshot: NimiAppSessionSnapshot) {
       source: 'local',
       posture: 'local-configured',
     })),
-    openModelDrawer: vi.fn(),
+    openCenter: vi.fn(),
     refreshSlots: vi.fn(async () => {}),
     addEventListener: target.addEventListener.bind(target),
     removeEventListener: target.removeEventListener.bind(target),
@@ -90,10 +94,21 @@ it('keeps the admitted workspace and saves offline edits after a connection repl
     await vi.waitFor(() => expect(root.querySelector('textarea')).toBeTruthy())
     expect(root.querySelector('nimi-status-pill')).toBeNull()
     const buttons = root.querySelectorAll('button')
-    buttons[0].click()
-    expect(shell.openModelDrawer).toHaveBeenLastCalledWith('review')
-    buttons[1].click()
-    expect(shell.openModelDrawer).toHaveBeenLastCalledWith('image')
+    for (const [index, slotId] of ['review', 'text', 'image-compare', 'image', 'video'].entries()) {
+      buttons[index].click()
+      expect(shell.openCenter).toHaveBeenLastCalledWith({ section: 'models', slotId })
+    }
+    buttons[5].click()
+    buttons[6].click()
+    buttons[7].click()
+    await nextTick()
+    expect(shell.openCenter).toHaveBeenCalledTimes(5)
+    expect(root.querySelector('[role="alert"]')).toBeTruthy()
+    buttons[8].click()
+    expect(shell.openCenter).toHaveBeenLastCalledWith({ section: 'models' })
+    buttons[9].click()
+    expect(shell.openCenter).toHaveBeenLastCalledWith({ section: 'models', slotId: 'video' })
+    await nextTick()
 
     loading.resolve('partial')
     await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).toBeTruthy())
@@ -108,6 +123,8 @@ it('keeps the admitted workspace and saves offline edits after a connection repl
     })
     await nextTick()
     expect(root.querySelector('textarea')).toBe(draft)
+    buttons[0].click()
+    expect(shell.openCenter).toHaveBeenLastCalledWith({ section: 'account' })
 
     const second = scope('connection-2')
     update({
@@ -123,6 +140,9 @@ it('keeps the admitted workspace and saves offline edits after a connection repl
       detail: { slotId: 'text', slot: shell.getSlotState('text') },
     }))
     await vi.waitFor(() => expect(readModels.mock.calls.length).toBeGreaterThan(readsBeforeSlotChange))
+    expect(readModels).toHaveBeenLastCalledWith(shell.bootstrap.aiSlots, 'text')
+    expect(root.querySelector('textarea')).toBe(draft)
+    expect(draft.value).toBe('Keep this draft')
 
     update({
       identity: { status: 'signed-out' },

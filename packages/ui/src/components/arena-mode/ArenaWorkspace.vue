@@ -132,7 +132,9 @@ const canRun = (c: ArenaContestant) => !uploading.value && !session.busy(c.id) &
 const canRunAll = computed(() => !session.running && session.state.contestants.every(canRun))
 const translateError = (message: string) => message.startsWith('arena.') ? t(message) : message
 const perform = async (fn: () => unknown) => { try { await fn() } catch (e) { toast.error(translateError(e instanceof Error ? e.message : String(e))) } }
-const configure = (c: ArenaContestant, id?: string) => id?.startsWith('image:') ? openModelManager('image', id.slice(6)) : openModelManager(c.kind, c.configKey || undefined)
+const configure = (c: ArenaContestant, id?: string) => id?.startsWith('image:')
+  ? openModelManager('image', id.slice(6))
+  : openModelManager(c.kind, id ?? (c.configKey || undefined))
 const focusColumn = (id: string) => deck.value?.querySelector<HTMLElement>(`[data-column-id="${id}"] .text-model-selector`)?.focus({ preventScroll: true })
 const addColumn = async () => {
   const id = session.addContestant()

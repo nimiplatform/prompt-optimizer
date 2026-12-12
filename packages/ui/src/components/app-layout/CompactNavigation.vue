@@ -102,7 +102,7 @@ const entries = [
   { action: 'favorites', label: 'nav.favorites', icon: '⭐' },
   { action: 'history', label: 'nav.history', icon: '📜' },
   { action: 'templates', label: 'nav.templates', icon: '📝' },
-  { action: 'models', label: props.functionDefaults ? 'modelManager.functionModels' : 'nav.modelManager', icon: '⚙️' },
+  { action: 'models', label: props.functionDefaults ? 'modelManager.taskAssignments' : 'nav.modelManager', icon: '⚙️' },
   { action: 'variables', label: 'nav.variableManager', icon: '🔣' },
   { action: 'data', label: 'nav.dataManager', icon: '💾' },
 ]

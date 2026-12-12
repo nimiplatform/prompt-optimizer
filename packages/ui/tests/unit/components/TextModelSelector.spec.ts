@@ -105,6 +105,26 @@ describe('shared text model selector', () => {
     expect(services.modelManager.updateModel).not.toHaveBeenCalled()
   })
 
+  it('lets the Arena column resolve a missing image choice when the menu footer is clicked', async () => {
+    vi.stubGlobal('__PROMPT_OPTIMIZER_NIMI__', true)
+    const openModelManager = vi.fn()
+    const { options, services } = fixture()
+    const modelValue = 'image:' + encodeTextModelSelection('image-compare', 'image-compare')
+    const wrapper = mount(TextModelSelector, {
+      attachTo: document.body,
+      props: { modelValue, options, additionalGroups: [
+        { value: 'image:image-compare', label: 'Comparison', choices: [{ value: modelValue, label: 'Image' }] },
+      ] },
+      global: { provide: { services: ref(services), openModelManager } },
+    })
+    mounted.push(wrapper)
+    await wrapper.setProps({ additionalGroups: [] })
+    await open(wrapper)
+    await click(Array.from(document.querySelectorAll('button')).find(item => item.textContent?.trim() === 'Nimi Center')!)
+    expect(wrapper.emitted('config')).toEqual([[]])
+    expect(openModelManager).not.toHaveBeenCalled()
+  })
+
   it('selects image groups in the same menu without changing text recents or saved configurations', async () => {
     const { options, services } = fixture()
     const value = 'image:' + encodeTextModelSelection('office', 'gpt-image-1')

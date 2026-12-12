@@ -42,12 +42,16 @@ const Input = defineComponent({
   template: '<div><slot name="footer" :open-fullscreen="open" /></div>',
 })
 const routePush = vi.fn()
-const render = (realOutput = false) => mount(ArenaWorkspace, {
-  global: { provide: { [routerKey as symbol]: { push: routePush }, services: ref({ compareService: new CompareService() }) }, stubs: {
+const render = (realOutput = false, openModelManager?: (kind: string, id?: string) => void) => mount(ArenaWorkspace, {
+  global: { provide: {
+    [routerKey as symbol]: { push: routePush }, services: ref({ compareService: new CompareService() }),
+    ...(openModelManager && { openModelManager }),
+  }, stubs: {
     NButton: Button, NCard: { template: '<div><slot /></div>' },
     NScrollbar: { template: '<div class="arena-scroll-container"><slot /></div>' },
     NText: { template: '<span><slot /></span>' }, NAlert: { template: '<div role="alert"><slot /></div>' },
-    TextModelSelector: { template: '<button class="text-model-selector" />' },
+    TextModelSelector: openModelManager ? false : { template: '<button class="text-model-selector" />' },
+    ModelSelector: { template: '<button class="center-action" @click="$emit(\'config\')">Nimi Center</button>' },
     TestInputSection: Input, OutputDisplay: realOutput ? false : Output,
     OutputDisplayFullscreen: true,
     PromptGardenInspirationPopover: true, PromptGardenImportDialog: true,
@@ -84,6 +88,23 @@ describe('Arena shared workspace presentation', () => {
     }
     return column.id
   }
+
+  it('opens the retained image comparison slot after clearing its model and reordering columns', async () => {
+    vi.stubGlobal('__PROMPT_OPTIMIZER_NIMI__', true)
+    const columns = current.store.state.contestants
+    const image = columns[0]
+    Object.assign(image, { kind: 'image', configKey: 'image-compare', modelId: 'image-compare' })
+    const configure = vi.fn()
+    const wrapper = render(false, configure)
+    try {
+      columns.reverse()
+      await flushPromises()
+      await wrapper.get(`[data-column-id="${image.id}"] .center-action`).trigger('click')
+      expect(configure.mock.calls).toEqual([['image', 'image-compare']])
+      expect(current.store.run).not.toHaveBeenCalled()
+      expect(image.configKey).toBe('image-compare')
+    } finally { wrapper.unmount() }
+  })
 
   it('reuses Garden discovery and imports into the Arena without running a model', async () => {
     const wrapper = render()

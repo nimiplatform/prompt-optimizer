@@ -110,6 +110,9 @@ const messages = {
     "textModels": "文本",
     "imageModels": "图像",
     "functionModels": "功能默认",
+    "taskAssignments": "任务分配",
+    "assignmentHint": "为每项任务选择已配置的模型。需要更换模型时，请打开 Nimi Center。",
+    "invalidTaskModel": "此模型不适用于当前任务，请重新选择。",
     "functions": "默认",
     "modelList": "连接列表",
     "testConnection": "测试连接",
@@ -313,6 +316,7 @@ const messages = {
   },
   "model": {
     "selector": {
+      "searchModels": "搜索模型",
       "textGeneration": "文本生成",
       "imageGeneration": "图像生成",
       "clear": "清除选择",

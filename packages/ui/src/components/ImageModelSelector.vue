@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { computed, inject, ref, unref, type MaybeRef, type Ref } from 'vue'
-import { decodeImageModelSelection, encodeImageModelSelection, getImageModelSelectionConfigId, resolveRuntimeImageModel, type ImageModelConfig } from '@prompt-optimizer/core'
+import { decodeImageModelSelection, encodeImageModelSelection, getImageModelSelectionConfigId, isPromptOptimizerNimi, resolveRuntimeImageModel, type ImageModelConfig } from '@prompt-optimizer/core'
 import type { SelectOption } from '../types/select-options'
 import type { AppServices } from '../types/services'
 import ModelSelector from './ModelSelector.vue'
@@ -91,7 +91,8 @@ const groups = computed(() => [
   ],
 })))
 async function configure(id?: string) {
-  if (id && openModelManager) await openModelManager('image', id)
+  if (isPromptOptimizerNimi() && openModelManager) await openModelManager('image', id ?? (getImageModelSelectionConfigId(props.modelValue) || undefined))
+  else if (id && openModelManager) await openModelManager('image', id)
   else if (!options.value.length && addConnection) await addConnection('image')
   else emit('config')
 }

@@ -1996,9 +1996,14 @@ const modelManagerDialogRef = ref<InstanceType<typeof ModelManagerUI> | null>(nu
 const requestedModelTab = ref<"text" | "image" | "video" | "function">("text");
 const requestedConfigId = ref<string>();
 const openModelManager = async (tab: "text" | "image" | "video" | "function" = "text", configId?: string) => {
-    if (host.configureModel && tab !== 'function') {
-        modelManager.showConfig = false;
-        host.configureModel(tab, configId);
+    if (host.configureModel) {
+        if (tab === 'function') {
+            requestedModelTab.value = tab;
+            modelManager.showConfig = true;
+        } else {
+            modelManager.showConfig = false;
+            host.configureModel(tab, configId);
+        }
         return;
     }
     requestedModelTab.value = tab;
@@ -2029,7 +2034,7 @@ const openNavModelManager = (compact = false) => {
 provide("openModelManager", openModelManager);
 provide("addModelConnection", async (tab: "text" | "image" | "video") => {
     await openModelManager(tab);
-    await modelManagerDialogRef.value?.openAddConnection(tab);
+    if (!host.configureModel) await modelManagerDialogRef.value?.openAddConnection(tab);
 });
 
 // 提供 openContextEditor 接口（供 Pro Multi 等工作区直接调用）

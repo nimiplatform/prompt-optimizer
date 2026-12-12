@@ -5,7 +5,7 @@ Turn a rough idea into a prompt you can test again. Compare how different models
 ## Make your first comparison
 
 1. Open Prompt Optimizer from Nimi Home. On the web, sign in to Nimi, connect to your main computer, and approve the initial connection request in Home when prompted.
-2. Use the Nimi button at the edge of the window to choose a text model. For Arena, set a second text or image model under the matching comparison option. **Function Defaults** assigns a model to evaluation, image analysis or video understanding.
+2. In Nimi Center, choose a text model. For Arena, set a second text or image model under the matching comparison option. In **Task assignments**, choose which available model to use for evaluation, image analysis or video understanding.
 3. In the user prompt workspace, enter “Write a text inviting my neighbors to a book club this weekend.” Pick an optimization template, start the rewrite, and read the resulting draft.
 4. Test the original and revised prompts with the same model. Which invitation makes it easier to tell when to come, where to go, and how to reply? To compare models, open Arena, keep the prompt fixed, and choose a different available model in each column. Save a version you want to reuse to Favorites.
 

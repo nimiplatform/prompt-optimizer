@@ -6,6 +6,7 @@ let currentScope: (() => NimiAppScope | null) | undefined
 let currentWorkspaceKey: (() => string | null) | undefined
 let catalog: { scope: NimiAppScope; entries: readonly { slotId: string; label: string; capability: string; snapshot: NimiAIConfigSnapshot }[] } | undefined
 let refreshSequence = 0
+let reads = new Map<string, Promise<NimiAIConfigSnapshot>>()
 
 export function isPromptOptimizerNimi(): boolean {
   return (typeof __PROMPT_OPTIMIZER_NIMI__ !== 'undefined' && __PROMPT_OPTIMIZER_NIMI__) || !!currentScope
@@ -15,6 +16,8 @@ export function installPromptOptimizerNimi(getScope: () => NimiAppScope | null, 
   currentScope = getScope
   currentWorkspaceKey = getWorkspaceKey
   catalog = undefined
+  reads.clear()
+  refreshSequence++
 }
 
 export function requireNimiWorkspaceKey(): string {
@@ -30,14 +33,23 @@ export function requireNimiScope(): NimiAppScope {
   return scope
 }
 
-export async function refreshPromptOptimizerNimiModels(slots: NonNullable<NimiShellBootstrap['aiSlots']>) {
+export async function refreshPromptOptimizerNimiModels(
+  slots: NonNullable<NimiShellBootstrap['aiSlots']>,
+  changedSlotId?: string,
+) {
   const scope = requireNimiScope()
   const sequence = ++refreshSequence
+  // A newer refresh also waits for pending reads of other slots in this session.
+  const previous = changedSlotId && catalog?.scope === scope ? reads : undefined
+  reads = new Map(slots.map(({ slotId }) => [
+    slotId,
+    (slotId !== changedSlotId && previous?.get(slotId)) || scope.client.aiConfig.get({ slotId }),
+  ]))
   const results = await Promise.allSettled(slots.map(async ({ slotId, label, capabilityContract }) => ({
     slotId,
     label: label ?? slotId,
     capability: capabilityContract,
-    snapshot: await scope.client.aiConfig.get({ slotId }),
+    snapshot: await reads.get(slotId)!,
   })))
   if (scope.signal.aborted || sequence !== refreshSequence || currentScope?.() !== scope) return null
   const entries = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
@@ -89,5 +101,5 @@ export function matchesNimiSelection(expected: NimiAppAIConfigSelection, current
 }
 
 export function editInNimi(): never {
-  throw new Error('Use the Nimi button at the edge of the window to change this model.')
+  throw new Error('Open Nimi Center to change this model.')
 }

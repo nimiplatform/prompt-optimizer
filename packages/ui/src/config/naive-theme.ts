@@ -779,6 +779,7 @@ const applyThemeId = (selectedThemeId: string): boolean => {
     if (typeof document !== 'undefined' && document.documentElement) {
       const isDark = naiveThemeConfigs[applied]?.naiveTheme === darkTheme
       document.documentElement.classList.toggle('dark', Boolean(isDark))
+      document.documentElement.dataset.nimiScheme = isDark ? 'dark' : 'light'
     }
   } catch (error) {
     // Best-effort only; theme switching must not break if DOM is unavailable.
