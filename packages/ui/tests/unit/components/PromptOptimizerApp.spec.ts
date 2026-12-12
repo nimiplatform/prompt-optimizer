@@ -81,15 +81,13 @@ it('preserves restored Nimi workspace choices when the root refreshes a partial 
   }
 })
 
-it.each([
-  ['', 'review', ''],
-  ['text', 'review', 'text'],
-  ['', '', 'text'],
-])('analyzes a restored Basic/System prompt with optimizer "%s" and column B "%s"', async (optimizer, test, expected) => {
+async function analyzeRestoredSystem(optimizer: string, test: string, columnA = '', defaultTest = '') {
   const { saved, pinia, text, evaluateStream } = await setup()
   const original = useBasicSystemSession(saved)
   original.updatePrompt('Explain tides')
   original.updateOptimizeModel(optimizer)
+  original.updateTestModel(defaultTest)
+  original.updateTestVariant('a', { modelKey: columnA })
   original.updateTestVariant('b', { modelKey: test })
   await original.saveSession()
   await refreshPromptOptimizerNimiModels([text])
@@ -112,18 +110,50 @@ it.each([
     window.dispatchEvent(new Event('nimi-models-updated'))
     await flushPromises()
     const restored = useBasicSystemSession(pinia)
-    expect(restored.testVariants.find(item => item.id === 'b')?.modelKey).toBe(test || 'text')
     await wrapper.get('[data-testid="basic-system-analyze-button"]').trigger('click')
     await flushPromises()
     expect(restored.optimizedPrompt).toBe('Explain tides')
-    if (expected) {
-      expect(evaluateStream.mock.calls.map(([request]) => request.evaluationModelKey)).toEqual([expected])
-    } else {
-      expect(evaluateStream).not.toHaveBeenCalled()
-      expect(restored.selectedOptimizeModelKey).toBe('')
-    }
+    return { restored, evaluateStream }
   } finally {
     wrapper.unmount()
     await flushPromises()
   }
+}
+
+it.each([
+  ['', 'review', ''],
+  ['text', 'review', 'text'],
+  ['', '', 'text'],
+])('analyzes a restored Basic/System prompt with optimizer "%s" and column B "%s"', async (optimizer, test, expected) => {
+  const { restored, evaluateStream } = await analyzeRestoredSystem(optimizer, test)
+  expect(restored.testVariants.find(item => item.id === 'b')?.modelKey).toBe(test || 'text')
+  if (expected) {
+    expect(evaluateStream.mock.calls.map(([request]) => request.evaluationModelKey)).toEqual([expected])
+  } else {
+    expect(evaluateStream).not.toHaveBeenCalled()
+    expect(restored.selectedOptimizeModelKey).toBe('')
+  }
+})
+
+it.each([
+  ['review', ''],
+  ['', 'review'],
+])('does not bypass a restored column A "%s" or test default "%s" by filling column B', async (a, defaultTest) => {
+  const { restored, evaluateStream } = await analyzeRestoredSystem('', '', a, defaultTest)
+  expect(evaluateStream).not.toHaveBeenCalled()
+  expect(restored.selectedOptimizeModelKey).toBe('')
+  expect(restored.selectedTestModelKey).toBe(defaultTest)
+  expect(restored.testVariants.map(item => item.modelKey)).toEqual([a, '', '', ''])
+})
+
+it('honors a selected column B ahead of an unavailable column A', async () => {
+  const { evaluateStream } = await analyzeRestoredSystem('', 'text', 'review')
+  expect(evaluateStream.mock.calls.map(([request]) => request.evaluationModelKey)).toEqual(['text'])
+})
+
+it('keeps the parameters of a valid test default when no column was set', async () => {
+  const key = encodeTextModelSelection('text', 'text', { temperature: 0.25 })
+  const { restored, evaluateStream } = await analyzeRestoredSystem('', '', '', key)
+  expect(restored.testVariants.find(item => item.id === 'b')?.modelKey).toBe(key)
+  expect(evaluateStream.mock.calls.map(([request]) => request.evaluationModelKey)).toEqual([key])
 })

@@ -440,7 +440,7 @@ import OptimizationControls from '../OptimizationControls.vue'
 import CompareRoleSummary from '../evaluation/CompareRoleSummary.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import TestVariantConfig from '../TestVariantConfig.vue'
-import { getTextModelSelectionConfigId, findTextModelSelection } from '../../utils/text-model-selection'
+import { findTextModelSelection } from '../../utils/text-model-selection'
 import { } from '@lucide/vue'
 import OptimizeWorkspaceLayout from '../common/OptimizeWorkspaceLayout.vue'
 import VariantTestWorkspaceLayout from '../common/VariantTestWorkspaceLayout.vue'
@@ -450,7 +450,7 @@ import TestSourcePreview from '../common/TestSourcePreview.vue'
 import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePresentation'
 import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
-import { applyModelDefaults } from '../../composables/workspaces/modelDefaults'
+import { applyTextColumnDefaults } from '../../composables/workspaces/modelDefaults'
 import { useWorkspaceEvaluationActions } from '../../composables/workspaces/useWorkspaceEvaluationActions'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
 
@@ -1001,14 +1001,7 @@ const versionOptions = computed(() => {
 watch(
     () => modelSelection.textModelOptions.value,
     (opts) => {
-        const fallback = opts?.[0]?.value || ''
-        if (!fallback) return
-        const keys = new Set((opts || []).map((o) => o.value))
-
-        const legacy = proMultiSession.selectedTestModelKey
-        const seed = legacy && keys.has(getTextModelSelectionConfigId(legacy)) ? legacy : fallback
-
-        applyModelDefaults(Object.values(variantModelKeyModels), keys, seed, getTextModelSelectionConfigId)
+        applyTextColumnDefaults(Object.values(variantModelKeyModels), opts, proMultiSession.selectedTestModelKey)
     },
     { immediate: true },
 )

@@ -492,7 +492,6 @@
 <script setup lang="ts">
 import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
-import { getTextModelSelectionConfigId } from '../../utils/text-model-selection'
 import { ChevronDown as UiChevronDown, ChevronUp as UiChevronUp, Play as UiPlay } from '@lucide/vue'
 import TestSourcePreview from '../common/TestSourcePreview.vue'
 import TestWorkspaceLayout from '../common/TestWorkspaceLayout.vue'
@@ -503,7 +502,7 @@ import { useElementSize } from '@vueuse/core'
 import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePresentation'
 import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
-import { applyModelDefaults } from '../../composables/workspaces/modelDefaults'
+import { applyTextColumnDefaults } from '../../composables/workspaces/modelDefaults'
 import { useWorkspaceEvaluationActions } from '../../composables/workspaces/useWorkspaceEvaluationActions'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
 const {
@@ -682,14 +681,7 @@ const versionOptions = computed(() => {
 watch(
   () => modelSelection.textModelOptions.value,
   (opts) => {
-    const fallback = opts?.[0]?.value || ''
-    if (!fallback) return
-    const keys = new Set((opts || []).map(o => o.value))
-
-    const legacy = logic.selectedTestModelKey.value
-    const seed = legacy && keys.has(getTextModelSelectionConfigId(legacy)) ? legacy : fallback
-
-    applyModelDefaults(Object.values(variantModelKeyModels), keys, seed, getTextModelSelectionConfigId)
+    applyTextColumnDefaults(Object.values(variantModelKeyModels), opts, logic.selectedTestModelKey.value)
   },
   { immediate: true }
 )

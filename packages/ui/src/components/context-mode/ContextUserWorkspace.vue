@@ -496,7 +496,7 @@
 import CompareRoleSummary from '../evaluation/CompareRoleSummary.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import TestVariantConfig from '../TestVariantConfig.vue'
-import { getTextModelSelectionConfigId, findTextModelSelection } from '../../utils/text-model-selection'
+import { findTextModelSelection } from '../../utils/text-model-selection'
 import { ChevronDown as UiChevronDown, ChevronUp as UiChevronUp, } from '@lucide/vue'
 import { useVariableExtraction } from '../../composables/prompt/useVariableExtraction'
 import VariableExtractionResultDialog from '../variable-extraction/VariableExtractionResultDialog.vue'
@@ -508,7 +508,7 @@ import TestSourcePreview from '../common/TestSourcePreview.vue'
 import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePresentation'
 import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
-import { applyModelDefaults } from '../../composables/workspaces/modelDefaults'
+import { applyTextColumnDefaults } from '../../composables/workspaces/modelDefaults'
 import { useWorkspaceEvaluationActions } from '../../composables/workspaces/useWorkspaceEvaluationActions'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
 
@@ -1045,15 +1045,7 @@ const versionOptions = computed(() => {
 watch(
     () => modelSelection.textModelOptions.value,
     (opts) => {
-        const fallback = opts?.[0]?.value || ''
-        if (!fallback) return
-        const keys = new Set((opts || []).map(o => o.value))
-
-        const seed = proVariableSession.selectedTestModelKey && keys.has(proVariableSession.selectedTestModelKey)
-            ? proVariableSession.selectedTestModelKey
-            : fallback
-
-        applyModelDefaults(Object.values(variantModelKeyModels), keys, seed, getTextModelSelectionConfigId)
+        applyTextColumnDefaults(Object.values(variantModelKeyModels), opts, proVariableSession.selectedTestModelKey)
     },
     { immediate: true },
 )

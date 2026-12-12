@@ -14,6 +14,22 @@ export function applyWorkspaceTextDefaults(
   applyModelDefaults([optimizer, test], available, options[0]?.value || '', getTextModelSelectionConfigId)
 }
 
+/** The test columns and their saved default form a single evaluation choice. */
+export function applyTextColumnDefaults(
+  columns: Ref<string>[],
+  options: readonly { value: string }[],
+  savedDefault: string,
+) {
+  const fallback = options[0]?.value
+  if (!fallback) return
+  const available = new Set(options.map(option => option.value))
+  const canUseDefault = savedDefault && available.has(getTextModelSelectionConfigId(savedDefault))
+  // A newly filled column can take priority over a restored choice.
+  if (isPromptOptimizerNimi() && (columns.some(column => column.value) || (savedDefault && !canUseDefault))) return
+  const seed = canUseDefault ? savedDefault : fallback
+  applyModelDefaults(columns, available, seed, getTextModelSelectionConfigId)
+}
+
 /** A partial Nimi catalog must not redirect an existing choice to a different billable model. */
 export function applyModelDefaults(
   selections: Ref<string>[],
