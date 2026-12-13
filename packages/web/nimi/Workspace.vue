@@ -8,6 +8,19 @@ import { FunctionModelManagerUI, PromptOptimizerApp, runtimeAvailableKey } from 
 
 const { shell } = defineProps<{ shell: NimiShellElement }>()
 const { t, locale } = useI18n()
+const chineseSlotLabels: Record<string, string> = {
+  text: '文本生成',
+  review: '文本对比',
+  image: '图像生成',
+  'image-compare': '图像对比',
+  video: '视频生成',
+}
+const modelSlots = computed(() => {
+  const slots = shell.bootstrap.aiSlots ?? []
+  return locale.value.startsWith('zh')
+    ? slots.map(slot => ({ ...slot, label: chineseSlotLabels[slot.slotId] ?? slot.label }))
+    : slots
+})
 const snapshot = shallowRef(shell.snapshot)
 const scope = shallowRef(shell.scope)
 const view = computed(() => {
@@ -34,7 +47,7 @@ function configureModel(tab: 'text' | 'image' | 'video', configId?: string) {
     shell.openCenter({ section: 'account' })
     return
   }
-  const slots = shell.bootstrap.aiSlots?.filter(item => item.capabilityContract === tab + '.generate') ?? []
+  const slots = modelSlots.value.filter(item => item.capabilityContract === tab + '.generate')
   if (configId === undefined) {
     shell.openCenter(slots.length === 1 ? { section: 'models', slotId: slots[0].slotId } : { section: 'models' })
     return
@@ -47,14 +60,14 @@ function configureModel(tab: 'text' | 'image' | 'video', configId?: string) {
 }
 
 function onSlotChange({ detail }: NimiShellEvents['nimi:slot-change']) {
-  if (shell.bootstrap.aiSlots?.some(slot => slot.slotId === detail.slotId)) void refreshModels(detail.slotId)
+  if (modelSlots.value.some(slot => slot.slotId === detail.slotId)) void refreshModels(detail.slotId)
 }
 
 async function refreshModels(changedSlotId?: string) {
   const current = scope.value
   if (!current || changingView.value) return
   try {
-    const updated = await refreshPromptOptimizerNimiModels(shell.bootstrap.aiSlots ?? [], changedSlotId)
+    const updated = await refreshPromptOptimizerNimiModels(modelSlots.value, changedSlotId)
     if (current !== scope.value || current.signal.aborted || !updated) return
     modelError.value = updated === 'partial'
     window.dispatchEvent(new Event('nimi-models-updated'))
@@ -77,6 +90,10 @@ watch(view, key => {
 watch(() => snapshot.value.identity.status, status => {
   if (admittedView && status === 'signed-out') window.location.reload()
 })
+watch(modelSlots, (slots, previous) => {
+  shell.setDeclaredSlots(slots)
+  if (previous) void refreshModels()
+}, { immediate: true })
 watch(scope, current => {
   if (!current || changingView.value) return
   void refreshModels()

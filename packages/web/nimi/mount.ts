@@ -4,14 +4,6 @@ import { installPromptOptimizerNimi } from '@prompt-optimizer/core'
 import { installI18nOnly, installPinia, i18n, router } from '@prompt-optimizer/ui'
 import Workspace from './Workspace.vue'
 
-const chineseSlotLabels: Record<string, string> = {
-  text: '文本生成',
-  review: '文本对比',
-  image: '图像生成',
-  'image-compare': '图像对比',
-  video: '视频生成',
-}
-
 export function mountOptimizer(shell: NimiShellElement) {
   installPromptOptimizerNimi(() => shell.scope, () => {
     const { webView, identity } = shell.snapshot
@@ -22,15 +14,8 @@ export function mountOptimizer(shell: NimiShellElement) {
   installPinia(app)
   app.use(router)
   const unwatch = watchEffect(() => {
-    const locale = i18n.global.locale.value
-    document.documentElement.lang = locale
+    document.documentElement.lang = i18n.global.locale.value
     document.title = i18n.global.t('common.appName')
-    const slots = shell.bootstrap.aiSlots
-    if (slots) {
-      shell.setDeclaredSlots(locale.startsWith('zh')
-        ? slots.map(slot => ({ ...slot, label: chineseSlotLabels[slot.slotId] ?? slot.label }))
-        : slots)
-    }
   })
   let disposed = false
   void router.isReady().then(() => { if (!disposed) app.mount('#app') })
