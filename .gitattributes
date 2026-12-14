@@ -33,4 +33,4 @@
 LICENSE -text
 NIMI_APP.md text eol=lf
 NIMI_APP.*.md text eol=lf
-releases/v2.18.1.nimi.md text eol=lf
+releases/*.nimi.md text eol=lf

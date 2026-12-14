@@ -52,6 +52,7 @@ function createMockShell(initialSnapshot: NimiAppSessionSnapshot) {
       source: 'local',
       posture: 'local-configured',
     })),
+    setDeclaredSlots: vi.fn(),
     openCenter: vi.fn(),
     refreshSlots: vi.fn(async () => {}),
     addEventListener: target.addEventListener.bind(target),
@@ -88,7 +89,8 @@ it('keeps the admitted workspace and saves offline edits after a connection repl
   })
   const root = document.createElement('div')
   const app = createApp(Workspace, { shell })
-  app.use(createI18n({ legacy: false, locale: 'en', messages: { en: {} } }))
+  const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {}, zh: {} } })
+  app.use(i18n)
   app.mount(root)
   try {
     await vi.waitFor(() => expect(root.querySelector('textarea')).toBeTruthy())
@@ -141,6 +143,15 @@ it('keeps the admitted workspace and saves offline edits after a connection repl
     }))
     await vi.waitFor(() => expect(readModels.mock.calls.length).toBeGreaterThan(readsBeforeSlotChange))
     expect(readModels).toHaveBeenLastCalledWith(shell.bootstrap.aiSlots, 'text')
+    expect(shell.setDeclaredSlots).toHaveBeenCalledWith(shell.bootstrap.aiSlots)
+    i18n.global.locale.value = 'zh'
+    await nextTick()
+    const translated = expect.arrayContaining([
+      expect.objectContaining({ slotId: 'text', label: '文本生成' }),
+      expect.objectContaining({ slotId: 'review', label: '文本对比' }),
+    ])
+    expect(shell.setDeclaredSlots).toHaveBeenLastCalledWith(translated)
+    expect(readModels).toHaveBeenLastCalledWith(translated, undefined)
     expect(root.querySelector('textarea')).toBe(draft)
     expect(draft.value).toBe('Keep this draft')
 
