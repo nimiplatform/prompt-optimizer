@@ -38,7 +38,7 @@ function setupSelection(effectiveSelection: NimiAIConfigEffectiveSelection, retu
       },
     },
   } as unknown as NimiAppScope
-  installPromptOptimizerNimi(() => scope)
+  installPromptOptimizerNimi(() => scope, () => 'test-workspace')
   return { submit }
 }
 

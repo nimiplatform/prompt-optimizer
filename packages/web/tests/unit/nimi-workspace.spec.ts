@@ -63,17 +63,14 @@ function createScope(viewKey: string, signal: AbortSignal): NimiAppScope {
 function createMockShell(initialSnapshot: NimiAppSessionSnapshot) {
   const target = new EventTarget()
   let currentSnapshot = initialSnapshot
-  const getScope = () =>
-    currentSnapshot.runtime.status === 'connected'
-      ? currentSnapshot.runtime.scope
-      : currentSnapshot.webView?.scope ?? null
+  const getScope = () => currentSnapshot.view?.scope ?? null
   const openCenter = vi.fn()
   const requireRuntime = vi.fn((options?: NimiShellRequireRuntimeOptions): NimiRequireRuntimeResult => {
     const active = getScope()
     if (currentSnapshot.identity.status === 'signed-in' && currentSnapshot.runtime.status === 'connected' && active && !active.signal.aborted) {
       return { ok: true, scope: active }
     }
-    const reason = currentSnapshot.pendingRevocation
+    const reason = currentSnapshot.revoked
       ? 'revoked'
       : currentSnapshot.identity.status === 'signed-out'
         ? 'signed-out'
@@ -124,17 +121,17 @@ function createMockShell(initialSnapshot: NimiAppSessionSnapshot) {
     currentSnapshot = next
     const nextScope = getScope()
     if (prevScope !== nextScope || scopeEvent) {
-      const retained = scopeEvent?.retained ?? Boolean(next.webView)
+      const retained = scopeEvent?.retained ?? Boolean(next.view)
       const reason: NimiScopeChangeReason = scopeEvent?.reason ?? (
         nextScope ? 'connected'
-          : next.pendingRevocation ? 'revoked'
+          : next.revoked ? 'revoked'
             : next.identity.status === 'signed-out' ? 'signed-out'
               : retained ? 'transient-disconnect' : 'manual-disconnect'
       )
       target.dispatchEvent(new CustomEvent('nimi:scope-change', {
         detail: {
           scope: nextScope,
-          viewKey: next.webView?.viewKey ?? nextScope?.viewKey ?? null,
+          viewKey: next.view?.viewKey ?? null,
           retained,
           reason,
         },
@@ -156,6 +153,24 @@ function mountWorkspace(shell: NimiShellElement, reload = vi.fn()) {
 }
 
 describe('Nimi Workspace host shell', () => {
+  it('honors an already revoked session at mount with no pending operation', async () => {
+    readModels.mockClear()
+    const { shell, update } = createMockShell({
+      identity: { status: 'signed-out' },
+      runtime: { status: 'disconnected' }, busy: 'none', issue: null,
+      pendingRevocation: false, revoked: true, webView: null, view: null,
+    })
+    const { root, app, reload } = mountWorkspace(shell)
+    try {
+      expect(root.querySelector('textarea')).toBeNull()
+      expect(readModels).not.toHaveBeenCalled()
+      update({ ...shell.snapshot, revoked: false })
+      await nextTick()
+      expect(root.querySelector('textarea')).toBeTruthy()
+      expect(reload).not.toHaveBeenCalled()
+    } finally { app.unmount() }
+  })
+
   it('keeps the admitted workspace and saves offline edits after a connection replacement', async () => {
     const loading = Promise.withResolvers<'complete' | 'partial'>()
     readModels.mockClear().mockImplementationOnce(() => loading.promise)
@@ -166,8 +181,8 @@ describe('Nimi Workspace host shell', () => {
     const first = createScope('connection-1', signal)
     const { shell, update, target, openCenter, requireRuntime } = createMockShell({
       identity: { status: 'signed-in', user: null, signal, viewKey: 'identity-1' },
-      runtime: { status: 'connected', scope: first }, busy: 'none', issue: null, pendingRevocation: false,
-      webView: { viewKey: 'web-1', scope: first },
+      runtime: { status: 'connected', scope: first }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+      view: { viewKey: 'web-1', scope: first },
     })
     const { root, app, i18n, reload } = mountWorkspace(shell)
     try {
@@ -199,8 +214,8 @@ describe('Nimi Workspace host shell', () => {
       draft.value = 'Keep this draft'
       update({
         identity: { status: 'signed-in', user: null, signal, viewKey: 'identity-1' },
-        runtime: { status: 'recovering' }, busy: 'none', issue: null, pendingRevocation: false,
-        webView: { viewKey: 'web-1', scope: null },
+        runtime: { status: 'recovering' }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+        view: { viewKey: 'web-1', scope: null },
       }, { retained: true, reason: 'transient-disconnect' })
       await nextTick()
       // Transient disconnect retains edits without rendering a duplicate App-side connection bar.
@@ -217,8 +232,8 @@ describe('Nimi Workspace host shell', () => {
       const second = createScope('connection-2', signal)
       update({
         identity: { status: 'signed-in', user: null, signal, viewKey: 'identity-1' },
-        runtime: { status: 'connected', scope: second }, busy: 'none', issue: null, pendingRevocation: false,
-        webView: { viewKey: 'web-1', scope: second },
+        runtime: { status: 'connected', scope: second }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+        view: { viewKey: 'web-1', scope: second },
       }, { retained: true, reason: 'connected' })
       await vi.waitFor(() => expect(saveDrafts).toHaveBeenCalledOnce())
       expect(root.querySelector('textarea')?.value).toBe('Keep this draft')
@@ -243,8 +258,8 @@ describe('Nimi Workspace host shell', () => {
 
       update({
         identity: { status: 'signed-out' },
-        runtime: { status: 'disconnected', reason: 'signed-out' }, busy: 'none', issue: null, pendingRevocation: false,
-        webView: null,
+        runtime: { status: 'disconnected', reason: 'signed-out' }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+        view: null,
       }, { retained: false, reason: 'signed-out' })
       await nextTick()
       expect(clearSession).toHaveBeenCalled()
@@ -260,8 +275,8 @@ describe('Nimi Workspace host shell', () => {
     clearBackup.mockClear()
     const { shell, openCenter, requireRuntime } = createMockShell({
       identity: { status: 'signed-out' },
-      runtime: { status: 'disconnected' }, busy: 'none', issue: null, pendingRevocation: false,
-      webView: null,
+      runtime: { status: 'disconnected' }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+      view: null,
     })
     const { root, app } = mountWorkspace(shell)
     try {
@@ -298,8 +313,8 @@ describe('Nimi Workspace host shell', () => {
     const first = createScope('connection-1', signal)
     const { shell, update, target } = createMockShell({
       identity: { status: 'signed-in', user: null, signal, viewKey: 'identity-1' },
-      runtime: { status: 'connected', scope: first }, busy: 'none', issue: null, pendingRevocation: false,
-      webView: { viewKey: 'web-1', scope: first },
+      runtime: { status: 'connected', scope: first }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+      view: { viewKey: 'web-1', scope: first },
     })
     const { root, app, reload } = mountWorkspace(shell)
     try {
@@ -310,8 +325,8 @@ describe('Nimi Workspace host shell', () => {
         identity: { status: 'signed-out' },
         runtime: { status: 'disconnected' }, busy: 'none',
         issue: { area: 'runtime', message: 'Revoked', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
-        pendingRevocation: true,
-        webView: null,
+        pendingRevocation: true, revoked: true, webView: null,
+        view: null,
       }, { retained: false, reason: 'revoked' })
       target.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }))
       await nextTick()
@@ -325,8 +340,8 @@ describe('Nimi Workspace host shell', () => {
         identity: { status: 'signed-out' },
         runtime: { status: 'disconnected' }, busy: 'none',
         issue: { area: 'identity', message: 'Session ended', reasonCode: 'SESSION_EXPIRED' },
-        pendingRevocation: false,
-        webView: null,
+        pendingRevocation: false, revoked: true, webView: null,
+        view: null,
       })
       await nextTick()
       expect(root.querySelector('textarea')).toBeNull()
@@ -337,8 +352,8 @@ describe('Nimi Workspace host shell', () => {
       clearBackup.mockClear()
       update({
         identity: { status: 'signed-out' },
-        runtime: { status: 'disconnected', reason: 'signed-out' }, busy: 'none', issue: null, pendingRevocation: false,
-        webView: null,
+        runtime: { status: 'disconnected', reason: 'signed-out' }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+        view: null,
       })
       await nextTick()
       expect(clearSession).toHaveBeenCalled()
@@ -356,16 +371,16 @@ describe('Nimi Workspace host shell', () => {
     const first = createScope('connection-1', signal)
     const { shell, update, target } = createMockShell({
       identity: { status: 'signed-in', user: null, signal, viewKey: 'identity-1' },
-      runtime: { status: 'connected', scope: first }, busy: 'none', issue: null, pendingRevocation: false,
-      webView: { viewKey: 'web-1', scope: first },
+      runtime: { status: 'connected', scope: first }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+      view: { viewKey: 'web-1', scope: first },
     })
     const { root, app, reload } = mountWorkspace(shell)
     try {
       await vi.waitFor(() => expect(root.querySelector('textarea')).toBeTruthy())
       update({
         identity: { status: 'signed-in', user: null, signal, viewKey: 'identity-1' },
-        runtime: { status: 'disconnected' }, busy: 'none', issue: null, pendingRevocation: true,
-        webView: null,
+        runtime: { status: 'disconnected' }, busy: 'none', issue: null, pendingRevocation: true, revoked: true, webView: null,
+        view: null,
       }, { retained: false, reason: 'revoked' })
       target.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }))
       await nextTick()
@@ -377,8 +392,8 @@ describe('Nimi Workspace host shell', () => {
       const readsBefore = readModels.mock.calls.length
       update({
         identity: { status: 'signed-in', user: null, signal, viewKey: 'identity-1' },
-        runtime: { status: 'connected', scope: reauthorized }, busy: 'none', issue: null, pendingRevocation: false,
-        webView: { viewKey: 'web-1', scope: reauthorized },
+        runtime: { status: 'connected', scope: reauthorized }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+        view: { viewKey: 'web-1', scope: reauthorized },
       }, { retained: false, reason: 'connected' })
       await vi.waitFor(() => expect(root.querySelector('textarea')).toBeTruthy())
       await vi.waitFor(() => expect(readModels.mock.calls.length).toBeGreaterThan(readsBefore))
@@ -394,8 +409,8 @@ describe('Nimi Workspace host shell', () => {
     const first = createScope('connection-1', signal)
     const { shell, update } = createMockShell({
       identity: { status: 'signed-in', user: null, signal, viewKey: 'identity-1' },
-      runtime: { status: 'connected', scope: first }, busy: 'none', issue: null, pendingRevocation: false,
-      webView: { viewKey: 'web-1', scope: first },
+      runtime: { status: 'connected', scope: first }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+      view: { viewKey: 'web-1', scope: first },
     })
     const { root, app, reload } = mountWorkspace(shell)
     try {
@@ -405,8 +420,8 @@ describe('Nimi Workspace host shell', () => {
       const second = createScope('connection-2', signal)
       update({
         identity: { status: 'signed-in', user: null, signal, viewKey: 'identity-2' },
-        runtime: { status: 'connected', scope: second }, busy: 'none', issue: null, pendingRevocation: false,
-        webView: { viewKey: 'web-2', scope: second },
+        runtime: { status: 'connected', scope: second }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, webView: null,
+        view: { viewKey: 'web-2', scope: second },
       }, { retained: false, reason: 'connected' })
       await nextTick()
       expect(clearSession).toHaveBeenCalled()

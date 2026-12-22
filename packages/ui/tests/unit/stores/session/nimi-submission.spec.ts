@@ -43,7 +43,7 @@ async function setup() {
       }) },
     },
   }
-  installPromptOptimizerNimi(() => scope as unknown as ReturnType<Parameters<typeof installPromptOptimizerNimi>[0]>)
+  installPromptOptimizerNimi(() => scope as unknown as ReturnType<Parameters<typeof installPromptOptimizerNimi>[0]>, () => 'test-workspace')
   await refreshPromptOptimizerNimiModels(slots)
   const refresh = async (change: string) => {
     if (change === 'slot') revision = '3'

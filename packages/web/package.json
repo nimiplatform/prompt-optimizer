@@ -15,8 +15,8 @@
     "typecheck:nimi": "vue-tsc --noEmit -p tsconfig.nimi.json"
   },
   "dependencies": {
-    "@nimiplatform/app-shell": "^0.27.0",
-    "@nimiplatform/sdk": "^0.27.0",
+    "@nimiplatform/app-shell": "^0.28.0",
+    "@nimiplatform/sdk": "^0.27.1",
     "@prompt-optimizer/ui": "workspace:*",
     "vue": "^3.5.31",
     "@prompt-optimizer/core": "workspace:*",
@@ -30,7 +30,7 @@
     "vite-plugin-pwa": "2.0.0",
     "vitest": "^4.1.12",
     "workbox-precaching": "7.4.1",
-    "@nimiplatform/app-tools": "^0.18.0",
+    "@nimiplatform/app-tools": "^0.18.1",
     "@types/node": "^24.13.4",
     "vue-tsc": "^3.2.6"
   }

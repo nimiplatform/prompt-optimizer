@@ -12,7 +12,7 @@ export function isPromptOptimizerNimi(): boolean {
   return (typeof __PROMPT_OPTIMIZER_NIMI__ !== 'undefined' && __PROMPT_OPTIMIZER_NIMI__) || !!currentScope
 }
 
-export function installPromptOptimizerNimi(getScope: () => NimiAppScope | null, getWorkspaceKey?: () => string | null): void {
+export function installPromptOptimizerNimi(getScope: () => NimiAppScope | null, getWorkspaceKey: () => string | null): void {
   currentScope = getScope
   currentWorkspaceKey = getWorkspaceKey
   catalog = undefined
@@ -34,12 +34,11 @@ export function hasNimiScope(): boolean {
 export function hasNimiWorkspaceSession(): boolean {
   const scope = currentScope?.()
   if (!scope || scope.signal.aborted) return false
-  const key = currentWorkspaceKey ? currentWorkspaceKey() : scope.viewKey
-  return Boolean(key)
+  return Boolean(currentWorkspaceKey?.())
 }
 
 export function requireNimiWorkspaceKey(): string {
-  const key = currentWorkspaceKey ? currentWorkspaceKey() : requireNimiScope().viewKey
+  const key = currentWorkspaceKey?.()
   if (!key) throw new Error('Sign in to Nimi to open this workspace.')
   return key
 }

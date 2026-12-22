@@ -5,11 +5,10 @@ import { installI18nOnly, installPinia, i18n, router } from '@prompt-optimizer/u
 import Workspace from './Workspace.vue'
 
 export function mountOptimizer(shell: NimiShellElement) {
-  installPromptOptimizerNimi(() => shell.scope, () => {
-    const { webView, identity, pendingRevocation } = shell.snapshot
-    if (identity.status !== 'signed-in' || pendingRevocation) return null
-    return webView?.viewKey ?? shell.scope?.viewKey ?? identity.viewKey ?? null
-  })
+  installPromptOptimizerNimi(
+    () => shell.snapshot.view?.scope ?? null,
+    () => shell.snapshot.view?.viewKey ?? null,
+  )
   const app = createApp(Workspace, { shell: markRaw(shell) })
   installI18nOnly(app)
   installPinia(app)

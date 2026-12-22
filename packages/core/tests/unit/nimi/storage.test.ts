@@ -120,7 +120,7 @@ it('reopens a terminal video at the MIME-derived path returned by adoption', asy
       },
     } },
   }
-  installPromptOptimizerNimi(() => ({ client, viewKey: 'video', signal: new AbortController().signal }) as unknown as NimiAppScope)
+  installPromptOptimizerNimi(() => ({ client, viewKey: 'video', signal: new AbortController().signal }) as unknown as NimiAppScope, () => 'test-workspace')
   const result = await nimiVideoService.query('job')
   expect(result.videoAssetId).toBe(publishedPath)
   await expect(readPromptOptimizerVideoAsset(artifactId)).rejects.toThrow('Refresh')

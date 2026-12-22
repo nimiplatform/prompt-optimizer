@@ -63,7 +63,7 @@ local_development:
     client_id: io.github.nimiplatform.prompt-optimizer.web.dev
 metadata:
   icon: packages/desktop/icons/512x512.png
-  release_notes: releases/v2.18.2.nimi.md
+  release_notes: releases/v2.18.3.nimi.md
   author: linshenkx and Prompt Optimizer contributors, with Nimi adaptation by Nimi contributors
   homepage_url: https://github.com/nimiplatform/prompt-optimizer
   support_url: https://github.com/nimiplatform/prompt-optimizer/issues

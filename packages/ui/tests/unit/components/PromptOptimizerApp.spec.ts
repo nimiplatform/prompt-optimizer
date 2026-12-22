@@ -29,7 +29,7 @@ async function setup() {
       revision: '1', effectiveSelections: [{ capabilityContract: 'text.generate', state: 'ready' }],
     }) } },
   } as unknown as NimiAppScope
-  installPromptOptimizerNimi(() => scope)
+  installPromptOptimizerNimi(() => scope, () => 'test-workspace')
   const text = { slotId: 'text', capabilityContract: 'text.generate' } as const
   await refreshPromptOptimizerNimiModels([text, { ...text, slotId: 'review' }])
   const storage = new MemoryStorageProvider()

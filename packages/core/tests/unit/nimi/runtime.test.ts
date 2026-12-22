@@ -56,7 +56,7 @@ function runtime(ai: object, beforeRead?: (id: string) => string | Promise<strin
       } },
     }, signal: controller.signal, viewKey: 'current',
   } as unknown as NimiAppScope
-  installPromptOptimizerNimi(() => scope)
+  installPromptOptimizerNimi(() => scope, () => 'test-workspace')
   return controller
 }
 

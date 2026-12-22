@@ -32,31 +32,15 @@ const modelSlots = computed(() => {
     : slots
 })
 const snapshot = shallowRef(shell.snapshot)
-const scope = shallowRef(shell.scope)
-const liveViewKey = computed(() => {
-  const { identity, webView, pendingRevocation } = snapshot.value
-  if (identity.status !== 'signed-in' || pendingRevocation) return null
-  return webView?.viewKey ?? scope.value?.viewKey ?? null
-})
+const scope = computed(() => snapshot.value.view?.scope ?? null)
 const admittedView = ref<string | null>(null)
 const guestMounted = ref(false)
 const changingView = ref(false)
-const revoked = ref(false)
 const workspaceKey = computed<string | null>(() => {
-  if (changingView.value || revoked.value) return null
-  const { identity, runtime, pendingRevocation } = snapshot.value
-  if (pendingRevocation) return null
-  if (admittedView.value) {
-    if (identity.status !== 'signed-in') return null
-    if (liveViewKey.value && liveViewKey.value !== admittedView.value) return null
-    return admittedView.value
-  }
-  if (identity.status === 'checking') return null
-  if (identity.status === 'signed-in') {
-    if (scope.value && liveViewKey.value) return liveViewKey.value
-    if (runtime.status === 'connecting' || runtime.status === 'recovering') return null
-    return 'guest'
-  }
+  const { identity, runtime, revoked, view } = snapshot.value
+  if (changingView.value || revoked || identity.status === 'checking') return null
+  if (admittedView.value) return view?.viewKey === admittedView.value ? admittedView.value : null
+  if (identity.status === 'signed-in' && (runtime.status === 'connecting' || runtime.status === 'recovering')) return null
   return 'guest'
 })
 
@@ -100,13 +84,6 @@ function clearPrivateState() {
   clearNimiBackupPreferences()
 }
 
-function isExplicitSignOut(next: typeof snapshot.value): boolean {
-  return !next.pendingRevocation
-    && next.identity.status === 'signed-out'
-    && next.runtime.status === 'disconnected'
-    && next.runtime.reason === 'signed-out'
-}
-
 function reloadWorkspace() {
   if (changingView.value) return
   changingView.value = true
@@ -115,11 +92,6 @@ function reloadWorkspace() {
 
 function sync() {
   snapshot.value = shell.snapshot
-  scope.value = shell.scope
-  if (snapshot.value.pendingRevocation && admittedView.value) {
-    clearPrivateState()
-    revoked.value = true
-  }
 }
 
 function configureModel(tab: 'text' | 'image' | 'video', configId?: string) {
@@ -146,43 +118,6 @@ function configureModel(tab: 'text' | 'image' | 'video', configId?: string) {
   shell.openCenter({ section: 'models', slotId: configId })
 }
 
-function onScopeChange({ detail }: NimiShellEvents['nimi:scope-change']) {
-  sync()
-  if (detail.reason === 'revoked') {
-    clearPrivateState()
-    if (admittedView.value) revoked.value = true
-    return
-  }
-  if (detail.reason === 'signed-out') {
-    revoked.value = false
-    clearPrivateState()
-    if (admittedView.value) reloadWorkspace()
-    return
-  }
-  if (detail.reason === 'connected' && detail.scope && !snapshot.value.pendingRevocation) {
-    if (admittedView.value && detail.viewKey && detail.viewKey !== admittedView.value) {
-      revoked.value = false
-      clearPrivateState()
-      reloadWorkspace()
-      return
-    }
-    if (revoked.value && admittedView.value && liveViewKey.value === admittedView.value) {
-      revoked.value = false
-    }
-    return
-  }
-  if (detail.reason === 'manual-disconnect' || (!detail.retained && detail.scope === null)) {
-    clearPromptOptimizerNimiSession()
-    window.dispatchEvent(new Event('nimi-models-updated'))
-  }
-}
-
-function onRevoked() {
-  sync()
-  clearPrivateState()
-  if (admittedView.value) revoked.value = true
-}
-
 function onSlotChange({ detail }: NimiShellEvents['nimi:slot-change']) {
   if (modelSlots.value.some(slot => slot.slotId === detail.slotId)) void refreshModels(detail.slotId)
 }
@@ -200,44 +135,31 @@ async function refreshModels(changedSlotId?: string) {
   }
 }
 
-watch(workspaceKey, key => {
-  if (key === 'guest') {
+watch(snapshot, ({ revoked, identity, view }, previous) => {
+  if (changingView.value) return
+  if (revoked) {
+    clearPrivateState()
+    return
+  }
+  if (admittedView.value) {
+    if (identity.status === 'signed-out' || (view && view.viewKey !== admittedView.value)) {
+      clearPrivateState()
+      reloadWorkspace()
+    } else if (!view && previous?.view) {
+      clearPromptOptimizerNimiSession()
+      window.dispatchEvent(new Event('nimi-models-updated'))
+    }
+    return
+  }
+  if (view?.scope) {
+    // Hydrate Pinia from account storage when leaving the guest preview.
+    if (guestMounted.value) reloadWorkspace()
+    else admittedView.value = view.viewKey
+  } else if (workspaceKey.value === 'guest') {
     guestMounted.value = true
-  } else if (key && !admittedView.value) {
-    admittedView.value = key
   }
-}, { immediate: true })
+}, { immediate: true, flush: 'sync' })
 
-watch([liveViewKey, scope, () => snapshot.value.pendingRevocation], ([key, currentScope, pendingRevocation]) => {
-  if (!key || pendingRevocation) return
-  // Transitioning from guest preview into an admitted Nimi session reloads cleanly
-  // so Pinia stores hydrate directly from Nimi account storage without guest state.
-  if (guestMounted.value && currentScope && !admittedView.value) {
-    reloadWorkspace()
-    return
-  }
-  // Pinia preferences belong to the admitted account and computer.
-  if (admittedView.value && admittedView.value !== key) {
-    revoked.value = false
-    clearPrivateState()
-    reloadWorkspace()
-    return
-  }
-  if (revoked.value && admittedView.value && admittedView.value === key && currentScope) {
-    revoked.value = false
-  }
-  if (currentScope && !admittedView.value) {
-    admittedView.value = key
-  }
-}, { immediate: true })
-
-watch(snapshot, next => {
-  if (isExplicitSignOut(next)) {
-    revoked.value = false
-    clearPrivateState()
-    if (admittedView.value) reloadWorkspace()
-  }
-})
 watch(modelSlots, (slots, previous) => {
   shell.setDeclaredSlots(slots)
   if (previous && scope.value) void refreshModels()
@@ -250,18 +172,18 @@ watch(scope, current => {
 
 onMounted(() => {
   shell.addEventListener('nimi:state-change', sync)
-  shell.addEventListener('nimi:scope-change', onScopeChange)
+  shell.addEventListener('nimi:scope-change', sync)
   shell.addEventListener('nimi:slot-change', onSlotChange)
-  shell.addEventListener('nimi:revoked', onRevoked)
+  shell.addEventListener('nimi:revoked', sync)
   sync()
   if (scope.value) void refreshModels()
 })
 
 onBeforeUnmount(() => {
   shell.removeEventListener('nimi:state-change', sync)
-  shell.removeEventListener('nimi:scope-change', onScopeChange)
+  shell.removeEventListener('nimi:scope-change', sync)
   shell.removeEventListener('nimi:slot-change', onSlotChange)
-  shell.removeEventListener('nimi:revoked', onRevoked)
+  shell.removeEventListener('nimi:revoked', sync)
 })
 </script>
 
