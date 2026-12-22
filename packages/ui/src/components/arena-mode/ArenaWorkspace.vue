@@ -5,7 +5,7 @@
     <NCard size="small" class="arena-input" content-style="padding: 12px;">
       <TestInputSection v-model="session.state.prompt" :label="t('arena.prompt')" :show-header="false" :placeholder="t('arena.promptPlaceholder')" :min-rows="2" :max-rows="4" test-id="arena-prompt">
         <template #footer="{ openFullscreen }">
-          <TestWorkspaceToolbar class="arena-toolbar" embedded help-topic="arena" :running="session.running" :run-disabled="!canRunAll" run-test-id="arena-run-all" @run="perform(session.runAll)">
+          <TestWorkspaceToolbar class="arena-toolbar" embedded help-topic="arena" :running="session.running" :run-disabled="!canRunAll" run-test-id="arena-run-all" @run="runAllContestants">
             <template #leading>
               <PromptGardenInspirationPopover mode="arena" :label="t('arena.benchmarks')" :has-prompt="!!session.state.prompt.trim()" :disabled="session.running || uploading" test-id="arena-garden" @apply="importGarden" @open-import="showGardenImport = true" />
               <NButton size="small" data-testid="arena-add" @click="addColumn"><template #icon><Plus :size="16" /></template>{{ t('arena.addColumn') }}</NButton>
@@ -46,7 +46,7 @@
                     @update:model-value="c.paramOverrides = $event" />
                 </template>
               </TextModelSelector>
-              <NButton class="column-run" size="small" secondary :disabled="!runtimeAvailable || !canRun(c)" :loading="session.busy(c.id)" :aria-label="t('test.layout.runThisColumn')" :title="t('test.layout.runThisColumn')" :data-testid="'arena-run-' + c.id" @click="perform(() => session.run(c.id))"><template v-if="!compactColumns" #icon><Play :size="13" /></template>{{ t('test.title') }}</NButton>
+              <NButton class="column-run" size="small" secondary :disabled="!runtimeAvailable || !canRun(c)" :loading="session.busy(c.id)" :aria-label="t('test.layout.runThisColumn')" :title="t('test.layout.runThisColumn')" :data-testid="'arena-run-' + c.id" @click="runContestant(c)"><template v-if="!compactColumns" #icon><Play :size="13" /></template>{{ t('test.title') }}</NButton>
               <NButton class="column-delete" size="small" quaternary circle :disabled="session.state.contestants.length <= 1 || session.busy(c.id)" :aria-label="t('arena.deleteColumn')" :title="t('arena.deleteColumn')" :data-testid="'arena-delete-' + c.id" @click="removeColumn(c.id)"><template #icon><Trash2 :size="16" /></template></NButton>
             </div>
             <NText v-if="c.modelId && !models.compatible(c)" class="model-warning" type="warning">{{ t('arena.incompatible') }}</NText>
@@ -68,14 +68,14 @@
 </template>
 
 <script setup lang="ts">
-import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
+import { resolveNimiSlotId, useRuntimeAvailability, useRuntimeGate } from '../../composables/system/useRuntimeAvailability'
 import { computed, inject, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { routerKey } from 'vue-router'
 import { ArrowLeft, ImagePlus, Maximize2, Play, Plus, Trash2, X } from '@lucide/vue'
 import { NAlert, NButton, NCard, NScrollbar, NText, type ScrollbarInst } from 'naive-ui'
-import { resolveTextModelParameterDefinitions, type ArenaContestant, type ImageModel } from '@prompt-optimizer/core'
+import { isPromptOptimizerNimi, resolveTextModelParameterDefinitions, type ArenaContestant, type ImageModel } from '@prompt-optimizer/core'
 import { getPiniaServices } from '../../plugins/pinia'
 import { useArenaSession } from '../../stores/session/useArenaSession'
 import { useImageInputPreparation } from '../../composables/image/useImageInputPreparation'
@@ -93,6 +93,7 @@ import type { PromptGardenImportRequest } from '../../utils/prompt-garden-import
 import { useToast } from '../../composables/ui/useToast'
 
 const runtimeAvailable = useRuntimeAvailability()
+const requireRuntime = useRuntimeGate()
 
 const session = useArenaSession()
 const models = useArenaModels()
@@ -128,8 +129,20 @@ const columnsScrollbar = ref<ScrollbarInst>()
 const fileInput = ref<HTMLInputElement>()
 const imageCatalog = ref<Record<string, ImageModel[]>>({})
 const { prepareInputRefs } = useImageInputPreparation()
-const canRun = (c: ArenaContestant) => !uploading.value && !session.busy(c.id) && !!session.state.prompt.trim() && models.compatible(c)
+const canRun = (c: ArenaContestant) => !uploading.value && !session.busy(c.id) && !!session.state.prompt.trim() && (models.compatible(c) || (isPromptOptimizerNimi() && !c.modelId))
 const canRunAll = computed(() => !session.running && session.state.contestants.every(canRun))
+const contestantSlotId = (c: ArenaContestant) => resolveNimiSlotId(c.modelId || c.configKey, c.kind === 'image' ? 'image' : 'text')
+const runContestant = async (c: ArenaContestant) => {
+  if (!await requireRuntime({ feature: 'Compare models in Arena', action: 'ai', slotId: contestantSlotId(c) })) return
+  await perform(() => session.run(c.id))
+}
+const runAllContestants = async () => {
+  const slots = new Set(session.state.contestants.map(contestantSlotId))
+  for (const slotId of slots) {
+    if (!await requireRuntime({ feature: 'Compare models in Arena', action: 'ai', slotId })) return
+  }
+  await perform(session.runAll)
+}
 const translateError = (message: string) => message.startsWith('arena.') ? t(message) : message
 const perform = async (fn: () => unknown) => { try { await fn() } catch (e) { toast.error(translateError(e instanceof Error ? e.message : String(e))) } }
 const configure = (c: ArenaContestant, id?: string) => id?.startsWith('image:')

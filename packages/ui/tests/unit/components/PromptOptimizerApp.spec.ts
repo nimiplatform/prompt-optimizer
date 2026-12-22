@@ -7,6 +7,7 @@ import {
   refreshPromptOptimizerNimiModels, type IImageStorageService, type IEvaluationService,
 } from '@prompt-optimizer/core'
 import type { NimiAppScope } from '@nimiplatform/app-shell'
+import { runtimeGateKey } from '../../../src/composables/system/useRuntimeAvailability'
 import PromptOptimizerApp from '../../../src/components/app-layout/PromptOptimizerApp.vue'
 import BasicSystemWorkspace from '../../../src/components/basic-mode/BasicSystemWorkspace.vue'
 import { useAppInitializer } from '../../../src/composables/system/useAppInitializer'
@@ -46,7 +47,7 @@ async function setup() {
   vi.mocked(useAppInitializer).mockReturnValue({
     services: shallowRef(services), isInitializing: ref(false), error: ref(null), startupRepairReport: ref(null),
   })
-  return { saved, pinia, text, evaluateStream }
+  return { saved, pinia, services, text, evaluateStream }
 }
 
 it('keeps task assignments local and delegates only model edits to the host', async () => {
@@ -175,4 +176,62 @@ it('keeps the parameters of a valid test default when no column was set', async 
   const { restored, evaluateStream } = await analyzeRestoredSystem('', '', '', key)
   expect(restored.testVariants.find(item => item.id === 'b')?.modelKey).toBe(key)
   expect(evaluateStream.mock.calls.map(([request]) => request.evaluationModelKey)).toEqual([key])
+})
+
+it('gates guest AI actions via runtimeGateKey without discarding edited drafts when cancelled', async () => {
+  const { pinia, services, evaluateStream } = await setup()
+  installPromptOptimizerNimi(() => null, () => null)
+  const requireRuntime = vi.fn(async () => false)
+  const chain = await services.historyManager.createNewChain({
+    id: 'record-1',
+    originalPrompt: 'Keep this guest prompt draft',
+    optimizedPrompt: 'Keep this edited workspace draft',
+    type: 'optimize',
+    modelKey: 'text',
+    templateId: 'general-optimize',
+    timestamp: Date.now(),
+  })
+  const session = useBasicSystemSession(pinia)
+  session.updatePrompt('Keep this guest prompt draft')
+  session.updateOptimizedResult({
+    optimizedPrompt: 'Keep this edited workspace draft',
+    reasoning: 'Saved reasoning',
+    chainId: chain.chainId,
+    versionId: chain.currentRecord.id,
+  })
+  await router.replace('/basic/system')
+  const wrapper = shallowMount(PromptOptimizerApp, {
+    global: {
+      plugins: [pinia, router],
+      provide: { [runtimeGateKey]: requireRuntime },
+      stubs: {
+        ConfigProvider: { template: '<div><slot /></div>' },
+        MainLayoutUI: { components: { BasicSystemWorkspace }, template: '<BasicSystemWorkspace />' },
+        BasicSystemWorkspace: false,
+        OptimizeWorkspaceLayout: false, TestWorkspaceLayout: { template: '<div/>', methods: { setScrollTop: vi.fn() } },
+        TestSourceLinkedCard: { template: '<div><slot /></div>' },
+        InputPanelUI: false, Space: false, Button: { template: '<button><slot /></button>' },
+        OptimizationControls: false,
+      },
+    },
+  })
+  try {
+    await useSessionManager(pinia).restoreAllSessions()
+    await flushPromises()
+    await wrapper.get('[data-testid="basic-system-analyze-button"]').trigger('click')
+    await flushPromises()
+    expect(requireRuntime).toHaveBeenCalledWith({
+      feature: 'Evaluate prompt',
+      action: 'ai',
+      slotId: 'text',
+    })
+    expect(evaluateStream).not.toHaveBeenCalled()
+    expect(session.prompt).toBe('Keep this guest prompt draft')
+    expect(session.optimizedPrompt).toBe('Keep this edited workspace draft')
+    expect(session.chainId).toBe(chain.chainId)
+    expect(session.versionId).toBe(chain.currentRecord.id)
+  } finally {
+    wrapper.unmount()
+    await flushPromises()
+  }
 })

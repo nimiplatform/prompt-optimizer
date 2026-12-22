@@ -6,8 +6,9 @@ import Workspace from './Workspace.vue'
 
 export function mountOptimizer(shell: NimiShellElement) {
   installPromptOptimizerNimi(() => shell.scope, () => {
-    const { webView, identity } = shell.snapshot
-    return webView?.viewKey ?? (identity.status === 'signed-in' ? identity.viewKey : null) ?? shell.scope?.viewKey ?? null
+    const { webView, identity, pendingRevocation } = shell.snapshot
+    if (identity.status !== 'signed-in' || pendingRevocation) return null
+    return webView?.viewKey ?? shell.scope?.viewKey ?? identity.viewKey ?? null
   })
   const app = createApp(Workspace, { shell: markRaw(shell) })
   installI18nOnly(app)

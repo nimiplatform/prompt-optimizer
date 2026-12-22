@@ -505,7 +505,7 @@
 </template>
 
 <script setup lang="ts">
-import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
+import { resolveNimiSlotId, useRuntimeAvailability, useRuntimeGate } from '../../composables/system/useRuntimeAvailability'
 import OptimizationControls from '../OptimizationControls.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import TestVariantConfig from '../TestVariantConfig.vue'
@@ -529,6 +529,7 @@ import { useI18n } from 'vue-i18n'
 import {
   applyPatchOperationsToText,
   getImageModelSelectionConfigId,
+  isPromptOptimizerNimi,
   type ContextMode,
   type ImageInputRef,
   type ImageModelConfig,
@@ -595,6 +596,7 @@ import SaveTestResultExamplesBatchButton from '../SaveTestResultExamplesBatchBut
 import { EvaluationPanel } from '../evaluation'
 
 const runtimeAvailable = useRuntimeAvailability()
+const requireRuntime = useRuntimeGate()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -770,6 +772,9 @@ const handleAnalyzePrompt = async () => {
   const prompt = originalPrompt.value.trim()
   if (!prompt || isAnalyzing.value) return
 
+  const runtimeAllowed = evaluation.ensureRuntime('prompt-only')
+  if (runtimeAllowed !== true && !await runtimeAllowed) return
+
   isAnalyzing.value = true
   try {
     const virtualV0 = createImagePromptAnalysisVersion(
@@ -923,7 +928,7 @@ const handleOpenPromptPreview = () => {
 const canOptimize = computed(() =>
   session.inputImages.length >= 2 &&
   !!originalPrompt.value.trim() &&
-  !!selectedTextModelKey.value.trim() &&
+  (!!selectedTextModelKey.value.trim() || isPromptOptimizerNimi()) &&
   !!selectedTemplate.value,
 )
 const imageInputHint = computed(() => {
@@ -1314,6 +1319,15 @@ const createHistoryRecord = async () => {
 
 const optimizePrompt = async () => {
   if (optimizing.value || !promptService.value || !selectedTemplate.value) return
+  if (!await requireRuntime({
+    feature: 'Optimize multi-image prompt',
+    action: 'ai',
+    slotId: resolveNimiSlotId(selectedTextModelKey.value, 'text'),
+  })) return
+  if (!selectedTextModelKey.value.trim()) {
+    toast.error(t('toast.error.noOptimizeModel'))
+    return
+  }
 
   const controller = new AbortController()
   optimizationController = controller
@@ -1444,6 +1458,11 @@ const handleIteratePrompt = async (payload: {
     console.error('[ImageMultiImageWorkspace] Missing iterate dependencies')
     return
   }
+  if (!await requireRuntime({
+    feature: 'Iterate multi-image prompt',
+    action: 'ai',
+    slotId: resolveNimiSlotId(selectedTextModelKey.value, 'text'),
+  })) return
 
   isIterating.value = true
   const previousOptimizedPrompt = optimizedPrompt.value
@@ -1617,6 +1636,11 @@ const runVariant = async (
   },
 ): Promise<boolean> => {
   if (variantRunning[id]) return false
+  if (!opts?.silentSuccess && !await requireRuntime({
+    feature: 'Generate multi-image result',
+    action: 'ai',
+    slotId: resolveNimiSlotId(variantModelKeyModels[id].value, 'image'),
+  })) return false
   const request = getVariantRequest(id)
   if (!request) return false
     const runFingerprint = getVariantFingerprint(id)
@@ -1679,6 +1703,13 @@ const runVariant = async (
 const runAllVariants = useWorkspaceTestBatch({
   isRunning: () => isAnyVariantRunning.value,
   getIds: () => activeVariantIds.value,
+  beforeValidate: async (ids) => {
+    const slots = new Set(ids.map((id) => resolveNimiSlotId(variantModelKeyModels[id].value, 'image')))
+    for (const slotId of slots) {
+      if (!await requireRuntime({ feature: 'Compare generated images', action: 'ai', slotId })) return false
+    }
+    return true
+  },
   validate: getVariantRequest,
   prepare: () => {
     return {

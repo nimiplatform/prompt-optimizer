@@ -20,6 +20,24 @@ export function installPromptOptimizerNimi(getScope: () => NimiAppScope | null, 
   refreshSequence++
 }
 
+export function clearPromptOptimizerNimiSession(): void {
+  catalog = undefined
+  reads.clear()
+  refreshSequence++
+}
+
+export function hasNimiScope(): boolean {
+  const scope = currentScope?.()
+  return Boolean(scope && !scope.signal.aborted)
+}
+
+export function hasNimiWorkspaceSession(): boolean {
+  const scope = currentScope?.()
+  if (!scope || scope.signal.aborted) return false
+  const key = currentWorkspaceKey ? currentWorkspaceKey() : scope.viewKey
+  return Boolean(key)
+}
+
 export function requireNimiWorkspaceKey(): string {
   const key = currentWorkspaceKey ? currentWorkspaceKey() : requireNimiScope().viewKey
   if (!key) throw new Error('Sign in to Nimi to open this workspace.')

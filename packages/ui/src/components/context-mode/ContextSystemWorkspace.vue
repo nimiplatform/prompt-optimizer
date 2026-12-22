@@ -435,7 +435,7 @@
 </template>
 
 <script setup lang="ts">
-import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
+import { resolveNimiSlotId, useRuntimeAvailability, useRuntimeGate } from '../../composables/system/useRuntimeAvailability'
 import OptimizationControls from '../OptimizationControls.vue'
 import CompareRoleSummary from '../evaluation/CompareRoleSummary.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
@@ -549,6 +549,7 @@ import type { VariableManagerHooks } from '../../composables/prompt/useVariableM
 import type { AppServices } from '../../types/services'
 
 const runtimeAvailable = useRuntimeAvailability()
+const requireRuntime = useRuntimeGate()
 
 interface Props {
     // 核心状态
@@ -1339,6 +1340,12 @@ const runVariant = async (
         return false
     }
 
+    if (!opts?.allowParallel && !await requireRuntime({
+        feature: 'Test conversation prompt',
+        action: 'ai',
+        slotId: resolveNimiSlotId(variantModelKeyModels[id].value, 'text'),
+    })) return false
+
     const input = getVariantTestInput(id)
     if (!input) return false
 
@@ -1437,6 +1444,13 @@ const runVariant = async (
 const runAllVariants = useWorkspaceTestBatch({
   isRunning: () => isAnyVariantRunning.value,
   getIds: () => activeVariantIds.value,
+  beforeValidate: async (ids) => {
+    const slots = new Set(ids.map((id) => resolveNimiSlotId(variantModelKeyModels[id].value, 'text')))
+    for (const slotId of slots) {
+      if (!await requireRuntime({ feature: 'Compare conversation prompt versions', action: 'ai', slotId })) return false
+    }
+    return true
+  },
   validate: getVariantTestInput,
   prepare: () => {
     evaluationHandler.clearBeforeTest()

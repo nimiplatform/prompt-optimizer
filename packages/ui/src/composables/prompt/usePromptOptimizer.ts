@@ -24,6 +24,7 @@ import type {
 import type { AppServices } from '../../types/services'
 import { useFunctionMode, type FunctionMode } from '../mode'
 import { withHistorySourceBindingMetadata } from '../../utils/history-source-binding'
+import { resolveNimiSlotId, useRuntimeGate } from '../system/useRuntimeAvailability'
 
 
 type PromptChain = PromptRecordChain
@@ -65,6 +66,7 @@ export function usePromptOptimizer(
   const testModel = selectedTestModel || ref('')
   const toast = useToast()
   const { t } = useI18n()
+  const requireRuntime = useRuntimeGate()
   
   // 服务引用
   const modelManager = computed(() => services.value?.modelManager)
@@ -123,6 +125,12 @@ export function usePromptOptimizer(
       toast.error(t('toast.error.noOptimizeTemplate'))
       return
     }
+
+    if (!await requireRuntime({
+      feature: 'Optimize prompt',
+      action: 'ai',
+      slotId: resolveNimiSlotId(optimizeModel.value, 'text'),
+    })) return
 
     if (!optimizeModel.value) {
       toast.error(t('toast.error.noOptimizeModel'))
@@ -242,6 +250,12 @@ export function usePromptOptimizer(
       toast.error(t('toast.error.noOptimizeTemplate'))
       return
     }
+
+    if (!await requireRuntime({
+      feature: 'Optimize prompt',
+      action: 'ai',
+      slotId: resolveNimiSlotId(optimizeModel.value, 'text'),
+    })) return
 
     if (!optimizeModel.value) {
       toast.error(t('toast.error.noOptimizeModel'))
@@ -373,6 +387,12 @@ export function usePromptOptimizer(
       toast.error(t('toast.error.noIterateTemplate'))
       return
     }
+
+    if (!await requireRuntime({
+      feature: 'Iterate prompt',
+      action: 'ai',
+      slotId: resolveNimiSlotId(optimizeModel.value, 'text'),
+    })) return
 
     // 在开始迭代前立即清空状态，确保没有竞态条件
     state.isIterating = true

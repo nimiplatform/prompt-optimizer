@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n'
 import { formatErrorSummary } from '../../utils/error'
 import type { AppServices } from '../../types/services'
 import { VARIABLE_VALIDATION, isValidVariableName } from '../../types/variable'
+import { resolveNimiSlotId, useRuntimeGate } from '../system/useRuntimeAvailability'
 import type {
   VariableExtractionResponse,
   ExtractedVariable,
@@ -54,6 +55,7 @@ export function useVariableExtraction(
 ): UseVariableExtractionReturn {
   const toast = useToast()
   const { t } = useI18n()
+  const requireRuntime = useRuntimeGate()
 
   // 状态
   const isExtracting = ref(false)
@@ -85,6 +87,12 @@ export function useVariableExtraction(
       toast.warning(t('evaluation.variableExtraction.noPromptContent'))
       return
     }
+    const runtimeAllowed = requireRuntime({
+      feature: 'Extract prompt variables',
+      action: 'ai',
+      slotId: resolveNimiSlotId(extractionModelKey, 'text'),
+    })
+    if (runtimeAllowed !== true && !await runtimeAllowed) return
     if (!extractionModelKey) {
       toast.warning(t('evaluation.variableExtraction.noEvaluationModel'))
       return

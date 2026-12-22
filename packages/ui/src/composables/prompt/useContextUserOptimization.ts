@@ -14,6 +14,7 @@ import type {
 } from '@prompt-optimizer/core'
 import type { AppServices } from '../../types/services'
 import { withHistorySourceBindingMetadata } from '../../utils/history-source-binding'
+import { resolveNimiSlotId, useRuntimeGate } from '../system/useRuntimeAvailability'
 
 type PromptChain = PromptRecordChain
 
@@ -102,6 +103,7 @@ export function useContextUserOptimization(
 ): UseContextUserOptimization {
   const toast = useToast()
   const { t } = useI18n()
+  const requireRuntime = useRuntimeGate()
 
   // 服务引用
   const historyManager = computed(() => services.value?.historyManager)
@@ -151,6 +153,12 @@ export function useContextUserOptimization(
         toast.error(t('toast.error.noOptimizeTemplate'))
         return
       }
+
+      if (!await requireRuntime({
+        feature: 'Optimize variable prompt',
+        action: 'ai',
+        slotId: resolveNimiSlotId(selectedOptimizeModel.value, 'text'),
+      })) return
 
       if (!selectedOptimizeModel.value) {
         toast.error(t('toast.error.noOptimizeModel'))
@@ -259,6 +267,12 @@ export function useContextUserOptimization(
         toast.error(t('toast.error.noIterateTemplate'))
         return
       }
+
+      if (!await requireRuntime({
+        feature: 'Iterate variable prompt',
+        action: 'ai',
+        slotId: resolveNimiSlotId(selectedOptimizeModel.value, 'text'),
+      })) return
 
       // 在开始迭代前立即清空状态
       state.isIterating = true

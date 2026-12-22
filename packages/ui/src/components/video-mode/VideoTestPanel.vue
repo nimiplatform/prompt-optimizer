@@ -78,13 +78,13 @@
 </template>
 
 <script setup lang="ts">
-import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
+import { useRuntimeAvailability, useRuntimeGate } from '../../composables/system/useRuntimeAvailability'
 import { computed, h, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useElementSize, useTimestamp } from '@vueuse/core'
 import { NAlert, NButton, NCard, NText } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
-import { buildPromptExecutionContext, checkVideoInputCompatibility, getVideoModelSpec, listVideoModelPresets, MAX_STORED_VIDEO_REFERENCES,
+import { buildPromptExecutionContext, checkVideoInputCompatibility, getVideoModelSpec, isPromptOptimizerNimi, listVideoModelPresets, MAX_STORED_VIDEO_REFERENCES,
   partitionVideoColumnParams, resolveVideoConfigModel, totalVideoCosts, VIDEO_PROVIDERS, VIDEO_VARIANT_IDS, videoRunKey, videoRunVariant, videoWireModel,
   type VideoModelSummary, type VideoParams, type VideoParamValue, type VideoRun, type VideoVariantId } from '@prompt-optimizer/core'
 import { useVideoCreateSession, getVideoService, isVideoExtension } from '../../stores/session/useVideoCreateSession'
@@ -110,6 +110,7 @@ import { useTemporaryVariables } from '../../composables/variable/useTemporaryVa
 import type { VariableManagerHooks } from '../../composables/prompt/useVariableManager'
 
 const runtimeAvailable = useRuntimeAvailability()
+const requireRuntime = useRuntimeGate()
 
 const props = defineProps<{ compact: boolean; inputPending: boolean; editSource: (view: 'original' | 'workspace') => Promise<void> }>()
 const emit = defineEmits<{ scroll: [event: Event]; 'reference-limit': [count: number] }>()
@@ -320,7 +321,7 @@ const results = computed(() => visibleIds.value.map(id => {
 }))
 const confirming = ref(false)
 const disabled = (id: VideoVariantId) => extension || props.inputPending || confirming.value || session.submitting || saving.value.has(id) ||
-  !!session.activeFor(id) || !!compatibilityReason(modelFor(id)) || !modelFor(id)?.configured || !promptFor(id).trim()
+  !!session.activeFor(id) || !!compatibilityReason(modelFor(id)) || (!modelFor(id)?.configured && !isPromptOptimizerNimi()) || !promptFor(id).trim()
 const isRunning = (id: VideoVariantId) => {
   const run = session.activeFor(id)
   return !!run && session.displayStatus(run) !== 'unknown'
@@ -328,6 +329,8 @@ const isRunning = (id: VideoVariantId) => {
 const allDisabled = computed(() => visibleIds.value.some(disabled))
 const confirmRuns = async (ids: readonly VideoVariantId[]) => {
   if (ids.some(disabled)) return
+  if (!await requireRuntime({ feature: 'Generate video', action: 'ai', slotId: 'video' })) return
+  if (ids.some(id => !selectionFor(id))) return
   confirming.value = true
   try {
     const drafts = ids.map(id => {

@@ -1,4 +1,10 @@
-export { runtimeAvailableKey } from './composables/system/useRuntimeAvailability'
+export {
+  runtimeAvailableKey,
+  runtimeGateKey,
+  type RuntimeGate,
+  type RuntimeRequirement,
+} from './composables/system/useRuntimeAvailability'
+export { clearNimiBackupPreferences } from './utils/nimi-backup-preferences'
 /*
  * Prompt Optimizer - AI提示词优化工具
  * Copyright (C) 2025 linshenkx

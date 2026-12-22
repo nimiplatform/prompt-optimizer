@@ -1,13 +1,13 @@
 import type { NimiAppScope } from '@nimiplatform/app-shell'
-import type { NimiLocalAppAssetReadResult } from '@nimiplatform/sdk/app'
+import {
+  isNimiStorageAlreadyExistsError,
+  isNimiStorageConflictError,
+  isNimiStorageNotFoundError,
+  type NimiLocalAppAssetReadResult,
+} from '@nimiplatform/sdk/app'
 import type { IStorageProvider } from '../storage/types'
 import type { ComparisonTransaction } from '../text-comparison/repository'
 import { requireNimiScope, requireNimiWorkspaceKey } from './session'
-
-function reason(error: unknown) {
-  const detail = error as { reasonCode?: string; code?: string } | null
-  return detail?.reasonCode ?? detail?.code
-}
 
 export async function assetBlob(source: NimiLocalAppAssetReadResult, signal: AbortSignal) {
   const chunks: Uint8Array<ArrayBuffer>[] = []
@@ -51,7 +51,7 @@ export class NimiWorkspaceStorage implements IStorageProvider {
       source = await scope.client.storage.assets.read({ relativePath: this.path })
     } catch (error) {
       scope.signal.throwIfAborted()
-      if (['not-found', 'APP_STORAGE_ENTRY_NOT_FOUND'].includes(reason(error) ?? '')) return { values: new Map() }
+      if (isNimiStorageNotFoundError(error)) return { values: new Map() }
       throw error
     }
     const entries: unknown = JSON.parse(await (await assetBlob(source, scope.signal)).text())
@@ -82,7 +82,7 @@ export class NimiWorkspaceStorage implements IStorageProvider {
           return result
         } catch (error) {
           scope.signal.throwIfAborted()
-          if (attempt >= 8 || !['APP_STORAGE_CONTENT_CONFLICT', 'content-conflict', 'APP_STORAGE_ENTRY_ALREADY_EXISTS', 'already-exists'].includes(reason(error) ?? '')) throw error
+          if (attempt >= 8 || (!isNimiStorageConflictError(error) && !isNimiStorageAlreadyExistsError(error))) throw error
         }
       }
     }

@@ -8,6 +8,7 @@ import { ref, type Ref } from 'vue'
 import { useToast } from '../ui/useToast'
 import { useI18n } from 'vue-i18n'
 import { formatErrorSummary } from '../../utils/error'
+import { resolveNimiSlotId, useRuntimeGate } from '../system/useRuntimeAvailability'
 import type { AppServices } from '../../types/services'
 import type {
   VariableValueGenerationResponse,
@@ -49,6 +50,7 @@ export function useVariableValueGeneration(
 ): UseVariableValueGenerationReturn {
   const toast = useToast()
   const { t } = useI18n()
+  const requireRuntime = useRuntimeGate()
 
   // 状态
   const isGenerating = ref(false)
@@ -73,6 +75,12 @@ export function useVariableValueGeneration(
       toast.info(t('test.variableValueGeneration.noVariablesToGenerate'))
       return
     }
+
+    if (!await requireRuntime({
+      feature: 'Generate variable values',
+      action: 'ai',
+      slotId: resolveNimiSlotId(generationModelKey, 'text'),
+    })) return
 
     isGenerating.value = true
 

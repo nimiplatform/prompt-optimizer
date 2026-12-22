@@ -29,7 +29,7 @@
                   :label="t('video.promptLabel')" :placeholder="t('video.placeholder')"
                   :selected-model="selectedTextModelKey" :model-label="t('promptOptimizer.optimizeModel')" :template-label="t('imageWorkspace.input.optimizeTemplate')"
                   :button-text="t('imageWorkspace.input.optimizePrompt')" :compact-button-text="t('common.optimize')" :loading-text="t('common.loading')" :loading="session.optimizing"
-                  :disabled="!selectedTextModelKey || !selectedTemplateId || !templateOptions.length || !!uploading || session.iterating" @submit="writePrompt()">
+                  :disabled="(!selectedTextModelKey && !isNimiMode) || !selectedTemplateId || !templateOptions.length || !!uploading || session.iterating" @submit="writePrompt()">
                   <template #header-actions>
                     <VideoReverseAction v-if="!inputCollapsed" :disabled="workspaceBusy" :compact="isCompact" />
                   </template>
@@ -130,7 +130,7 @@ import { NButton, NFlex, NRadioButton, NRadioGroup, NText } from 'naive-ui'
 import { ArrowLeftRight, ChevronDown, ChevronUp } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { v4 as uuid } from 'uuid'
-import { MAX_STORED_VIDEO_REFERENCES, type ImageInputRef, type PromptRecord, type TemplateType,
+import { isPromptOptimizerNimi, MAX_STORED_VIDEO_REFERENCES, type ImageInputRef, type PromptRecord, type TemplateType,
   type VideoImageRef, type VideoReferenceRole } from '@prompt-optimizer/core'
 import { OptionAccessors } from '../../utils/data-transformer'
 import { useWorkspaceTemplatePicker } from '../../composables/workspaces/useWorkspaceTemplateSelection'
@@ -145,6 +145,7 @@ import type { AppServices } from '../../types/services'
 import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
 import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePresentation'
 import { useWorkspaceTextModelSelection } from '../../composables/workspaces/useWorkspaceTextModelSelection'
+import { resolveNimiSlotId, useRuntimeGate } from '../../composables/system/useRuntimeAvailability'
 import InputPanel from '../InputPanel.vue'
 import PromptPanel from '../PromptPanel.vue'
 import TestSourceLinkedCard from '../TestSourceLinkedCard.vue'
@@ -159,6 +160,8 @@ import ReferenceImagePicker, { type ReferenceImageItem } from '../media/Referenc
 const session = useVideoCreateSession()
 const state = computed(() => session.state)
 const toast = useToast()
+const requireRuntime = useRuntimeGate()
+const isNimiMode = isPromptOptimizerNimi()
 const dialog = useConfirmDialog()
 const { t } = useI18n()
 const openModels = inject<(tab: 'text', id?: string) => void>('openModelManager', () => {})
@@ -210,7 +213,7 @@ const currentEvaluation = computed(() => {
   return evaluation?.prompt === optimizedPrompt ? evaluation : null
 })
 const evaluationActions = computed(() => state.value.optimizedPrompt.trim() ? [
-  { key: 'evaluate-prompt', label: t('video.evaluate'), disabled: !selectedTextModelKey.value },
+  { key: 'evaluate-prompt', label: t('video.evaluate'), disabled: !selectedTextModelKey.value && !isNimiMode },
   ...(currentEvaluation.value ? [{ key: 'view-evaluation', label: t('video.viewEvaluation') }] : []),
 ] : [])
 const handleUtilityAction = (key: string) => {
@@ -361,6 +364,11 @@ const writePrompt = async (revision?: Revision) => {
   const base = revision?.optimizedPrompt ?? previous
   const modelKey = s.selectedTextModelKey
   const templateId = revision ? s.selectedIterateTemplateId : s.selectedTemplateId
+  if (!await requireRuntime({
+    feature: revision ? 'Iterate video prompt' : 'Optimize video prompt',
+    action: 'ai',
+    slotId: resolveNimiSlotId(modelKey, 'text'),
+  })) return
   if (!modelKey) { report(new Error('video.error.textModel')); return }
   if (!templateId || (revision ? !base.trim() || !revision.iterateInput.trim() : !brief)) return
   if (!revision && previous && previous !== s.lastGeneratedPrompt && !await dialog.warning({
@@ -461,6 +469,11 @@ const favorite = () => saveFavorite?.({ content: state.value.optimizedPrompt, or
 const evaluate = async () => {
   const service = getPiniaServices()?.evaluationService
   if (!service || evaluating.value) return
+  if (!await requireRuntime({
+    feature: 'Evaluate video prompt',
+    action: 'ai',
+    slotId: resolveNimiSlotId(state.value.selectedTextModelKey, 'text'),
+  })) return
   evaluating.value = true
   const s = state.value, prompt = s.optimizedPrompt
   try {

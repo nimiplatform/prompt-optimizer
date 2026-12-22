@@ -17,6 +17,7 @@ import type {
 import type { AppServices } from '../../types/services'
 import { useProMultiMessageSession } from '../../stores/session/useProMultiMessageSession'
 import { withHistorySourceBindingMetadata } from '../../utils/history-source-binding'
+import { resolveNimiSlotId, useRuntimeGate } from '../system/useRuntimeAvailability'
 
 /**
  * 多轮对话消息优化 Composable 返回值接口
@@ -73,6 +74,7 @@ export function useConversationOptimization(
 ) {
   const toast = useToast()
   const { t } = useI18n()
+  const requireRuntime = useRuntimeGate()
 
   // 服务引用
   const historyManager = computed(() => services.value?.historyManager)
@@ -412,14 +414,21 @@ export function useConversationOptimization(
   const optimizeMessage = async () => {
     // 查找当前选中的消息
     const message = conversationMessages.value.find(m => m.id === selectedMessageId.value)
-    if (!message || !selectedTemplate.value || !selectedOptimizeModel.value) {
-      if (!message) {
-        toast.warning(t('toast.warning.messageNotFound'))
-      } else if (!selectedTemplate.value) {
-        toast.error(t('toast.error.noOptimizeTemplate'))
-      } else if (!selectedOptimizeModel.value) {
-        toast.error(t('toast.error.noOptimizeModel'))
-      }
+    if (!message) {
+      toast.warning(t('toast.warning.messageNotFound'))
+      return
+    }
+    if (!selectedTemplate.value) {
+      toast.error(t('toast.error.noOptimizeTemplate'))
+      return
+    }
+    if (!await requireRuntime({
+      feature: 'Optimize conversation message',
+      action: 'ai',
+      slotId: resolveNimiSlotId(selectedOptimizeModel.value, 'text'),
+    })) return
+    if (!selectedOptimizeModel.value) {
+      toast.error(t('toast.error.noOptimizeModel'))
       return
     }
 
@@ -599,6 +608,11 @@ export function useConversationOptimization(
       toast.error(t('toast.error.promptServiceUnavailable'))
       return
     }
+    if (!await requireRuntime({
+      feature: 'Iterate conversation message',
+      action: 'ai',
+      slotId: resolveNimiSlotId(selectedOptimizeModel.value, 'text'),
+    })) return
 
     isOptimizing.value = true
     optimizedPrompt.value = ''  // 🔧 清空旧内容，避免累加

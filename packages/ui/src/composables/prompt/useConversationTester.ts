@@ -8,6 +8,7 @@ import type { AppServices } from '../../types/services'
 import type { VariableManagerHooks } from './useVariableManager'
 import type { TestAreaPanelInstance } from '../../components/types/test-area'
 import { runTasksWithExecutionMode } from '../../utils/runTasksSequentially'
+import { resolveNimiSlotId, useRuntimeGate } from '../system/useRuntimeAvailability'
 import {
   COMPARE_BASELINE_VARIANT_ID,
   COMPARE_CANDIDATE_VARIANT_ID,
@@ -41,6 +42,7 @@ export function useConversationTester(
 ) {
   const toast = useToast()
   const { t } = useI18n()
+  const requireRuntime = useRuntimeGate()
 
   const state = reactive({
     variantStates: createCompareTestVariantStateMap(),
@@ -60,6 +62,12 @@ export function useConversationTester(
         toast.error(t('toast.error.serviceInit'))
         return
       }
+
+      if (!await requireRuntime({
+        feature: 'Test conversation prompt',
+        action: 'ai',
+        slotId: resolveNimiSlotId(selectedTestModel.value, 'text'),
+      })) return
 
       if (!selectedTestModel.value) {
         toast.error(t('test.error.noModel'))

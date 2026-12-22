@@ -28,6 +28,7 @@ import { useI18n } from 'vue-i18n'
 import { getI18nErrorMessage } from '../../utils/error'
 import type { IteratePayload } from '../../types/workspace'
 import { withHistorySourceBindingMetadata } from '../../utils/history-source-binding'
+import { resolveNimiSlotId, useRuntimeGate } from '../system/useRuntimeAvailability'
 
 const isHistoryRecordNotFoundError = (error: unknown): boolean => {
   if (!error || typeof error !== 'object') return false
@@ -80,6 +81,7 @@ export function useBasicWorkspaceLogic(options: UseBasicWorkspaceLogicOptions) {
   const { services, sessionStore, optimizationMode, promptRecordType, onOptimizeComplete, onIterateComplete, onLocalEditComplete } = options
   const toast = useToast()
   const { t } = useI18n()
+  const requireRuntime = useRuntimeGate()
 
   // 过程态状态
   const isOptimizing = ref(false)
@@ -179,6 +181,11 @@ export function useBasicWorkspaceLogic(options: UseBasicWorkspaceLogicOptions) {
       toast.error(t('toast.error.noOptimizeTemplate'))
       return
     }
+    if (!await requireRuntime({
+      feature: 'Optimize prompt',
+      action: 'ai',
+      slotId: resolveNimiSlotId(modelKey, 'text'),
+    })) return
     if (!modelKey) {
       toast.error(t('toast.error.noOptimizeModel'))
       return
@@ -311,6 +318,11 @@ export function useBasicWorkspaceLogic(options: UseBasicWorkspaceLogicOptions) {
       toast.error(t('toast.error.noIterateTemplate'))
       return
     }
+    if (!await requireRuntime({
+      feature: 'Iterate prompt',
+      action: 'ai',
+      slotId: resolveNimiSlotId(modelKey, 'text'),
+    })) return
     if (!modelKey) {
       toast.error(t('toast.error.noOptimizeModel'))
       return

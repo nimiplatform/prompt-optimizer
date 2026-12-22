@@ -602,6 +602,7 @@ import { OptionAccessors } from '../../utils/data-transformer';
 import { useElementSize } from '@vueuse/core'
 import { buildPromptExecutionContext, hashString, hashVariables, pickUsedVariables } from '../../utils/prompt-variables'
 import { useWorkspaceTestBatch } from '../../composables/workspaces/useWorkspaceTestBatch'
+import { resolveNimiSlotId, useRuntimeGate } from '../../composables/system/useRuntimeAvailability'
 import {
     buildTestPanelVersionPromptRef,
     buildTestPanelVersionOptions,
@@ -711,6 +712,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const toast = useToast();
+const requireRuntime = useRuntimeGate();
 
 // ========================
 // 内部常量
@@ -1250,6 +1252,12 @@ const runVariant = async (
         return false
     }
 
+    if (!opts?.allowParallel && !await requireRuntime({
+        feature: 'Test variable prompt',
+        action: 'ai',
+        slotId: resolveNimiSlotId(variantModelKeyModels[id].value, 'text'),
+    })) return false
+
     const input = getVariantTestInput(id)
     if (!input) return false
 
@@ -1357,6 +1365,13 @@ const runVariant = async (
 const runAllVariants = useWorkspaceTestBatch({
   isRunning: () => isAnyVariantRunning.value,
   getIds: () => activeVariantIds.value,
+  beforeValidate: async (ids) => {
+    const slots = new Set(ids.map((id) => resolveNimiSlotId(variantModelKeyModels[id].value, 'text')))
+    for (const slotId of slots) {
+      if (!await requireRuntime({ feature: 'Compare variable prompt versions', action: 'ai', slotId })) return false
+    }
+    return true
+  },
   validate: getVariantTestInput,
   prepare: () => {
     evaluationHandler.clearBeforeTest()
@@ -1993,6 +2008,9 @@ const handleAnalyze = async () => {
     const prompt = contextUserOptimization.prompt;
     if (!prompt?.trim()) return;
     if (contextUserOptimization.isOptimizing) return;
+
+    const runtimeAllowed = evaluationHandler.evaluation.ensureRuntime('prompt-only');
+    if (runtimeAllowed !== true && !await runtimeAllowed) return;
 
     isAnalyzing.value = true;
 

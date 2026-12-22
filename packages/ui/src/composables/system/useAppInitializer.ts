@@ -2,8 +2,10 @@ import { ref, shallowRef, onMounted, type Ref } from 'vue'
 
 import {
   StorageFactory,
+  MemoryStorageProvider,
   NimiWorkspaceStorage,
   NimiImageStorage,
+  hasNimiWorkspaceSession,
   isPromptOptimizerNimi,
   DexieStorageProvider,
   createBrowserBridgeHost,
@@ -58,11 +60,13 @@ import {
   type IVariableExtractionService,
   type IVariableValueGenerationService,
   type IImageStorageService,
+  type FullImageData,
+  type ImageStorageConfig,
   type StartupRepairReport,
   type ContextMode,
   DEFAULT_CONTEXT_MODE
 } from '@prompt-optimizer/core';
-import { initializeNimiBackupPreferences } from '../../utils/nimi-backup-preferences'
+import { clearNimiBackupPreferences, initializeNimiBackupPreferences } from '../../utils/nimi-backup-preferences'
 import type { AppServices } from '../../types/services';
 import { scheduleImageStorageGc } from '../../stores/session/imageStorageMaintenance'
 import {
@@ -70,6 +74,59 @@ import {
   runFavoriteAssetGc,
 } from '../../utils/favorite-asset-maintenance'
 import { migrateWorkspacePreviewTextModel, relocateWorkspacePreviewModels, seedWorkspacePreviewImageModel, seedWorkspacePreviewTextModel } from '../../utils/workspace-preview-models'
+
+const createMemoryImageStorageService = (initialConfig: ImageStorageConfig = {}): IImageStorageService => {
+  let config: ImageStorageConfig = { ...initialConfig }
+  const images = new Map<string, FullImageData>()
+  return {
+    async saveImage(data) {
+      images.set(data.metadata.id, { metadata: { ...data.metadata, accessedAt: Date.now() }, data: data.data })
+      return data.metadata.id
+    },
+    async getImage(id) {
+      const item = images.get(id)
+      if (!item) return null
+      item.metadata.accessedAt = Date.now()
+      return item
+    },
+    async getMetadata(id) {
+      return images.get(id)?.metadata ?? null
+    },
+    async deleteImage(id) {
+      images.delete(id)
+    },
+    async deleteImages(ids) {
+      for (const id of ids) images.delete(id)
+    },
+    async clearAll() {
+      images.clear()
+    },
+    async cleanupOldImages() {
+      return 0
+    },
+    async enforceQuota() {},
+    async listAllMetadata() {
+      return [...images.values()].map(item => item.metadata)
+    },
+    async getStorageStats() {
+      const list = [...images.values()].map(item => item.metadata)
+      const timestamps = list.map(item => item.accessedAt)
+      return {
+        count: list.length,
+        totalBytes: list.reduce((sum, item) => sum + item.sizeBytes, 0),
+        oldestAt: timestamps.length ? Math.min(...timestamps) : null,
+        newestAt: timestamps.length ? Math.max(...timestamps) : null,
+      }
+    },
+    getConfig() {
+      return { ...config }
+    },
+    async updateConfig(next) {
+      config = { ...config, ...next, dbName: config.dbName }
+    },
+    async close() {},
+  }
+}
 
 const appendStartupRepairReport = (
   currentReport: StartupRepairReport | null,
@@ -279,8 +336,17 @@ export function useAppInitializer(): {
         console.log('[AppInitializer] Web environment detected; initializing full service set...');
         // 在Web环境中，我们创建一套完整的、真实的服务
         const nimi = isPromptOptimizerNimi()
-        const storageProvider = nimi ? new NimiWorkspaceStorage() : StorageFactory.create('dexie');
-        if (nimi) await initializeNimiBackupPreferences()
+        const nimiSession = nimi && hasNimiWorkspaceSession()
+        const storageProvider = nimiSession
+          ? new NimiWorkspaceStorage()
+          : StorageFactory.isSupported('dexie')
+            ? StorageFactory.create('dexie')
+            : new MemoryStorageProvider();
+        if (nimiSession) {
+          await initializeNimiBackupPreferences()
+        } else if (nimi) {
+          clearNimiBackupPreferences()
+        }
         const stage1StartupRepairReport = await runStorageStartupSafetyCheck(storageProvider)
         await writeStartupRepairReport(storageProvider, stage1StartupRepairReport)
 
@@ -302,7 +368,11 @@ export function useAppInitializer(): {
         const imageModelManagerInstance = createImageModelManager(storageProvider, imageAdapterRegistry);
 
         // 🆕 创建图像存储服务（独立 IndexedDB 数据库）
-        const openImages = nimi ? (config: Parameters<typeof createImageStorageService>[0]) => new NimiImageStorage(config ?? {}) : createImageStorageService;
+        const openImages = nimiSession
+          ? (config: Parameters<typeof createImageStorageService>[0]) => new NimiImageStorage(config ?? {})
+          : typeof indexedDB !== 'undefined'
+            ? createImageStorageService
+            : createMemoryImageStorageService;
         imageStorageService = openImages({
           maxCacheSize: 50 * 1024 * 1024,  // 50 MB
           maxAge: 7 * 24 * 60 * 60 * 1000,  // 7 天
@@ -500,7 +570,7 @@ export function useAppInitializer(): {
           ? window.location.protocol === 'https:' ? createBrowserBridgeHost({
             storage: storageProvider, accessLifetime: () => storageProvider.scope().signal,
           }) : undefined
-          : ['http:', 'https:'].includes(window.location.protocol) && storageProvider instanceof DexieStorageProvider
+          : !nimi && ['http:', 'https:'].includes(window.location.protocol) && storageProvider instanceof DexieStorageProvider
             ? createBrowserBridgeHost({ storage: storageProvider }) : undefined;
 
         // 将所有服务实例赋值给 services.value

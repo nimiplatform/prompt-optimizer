@@ -31,7 +31,7 @@
 </template>
 
 <script setup lang="ts">
-import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
+import { resolveNimiSlotId, useRuntimeAvailability, useRuntimeGate } from '../../composables/system/useRuntimeAvailability'
 import { computed, inject, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
 import { NAlert, NButton, NSpace, NText } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
@@ -48,6 +48,7 @@ import ReferenceModelSwitch from '../media/ReferenceModelSwitch.vue'
 import ReferenceImagePicker, { type ReferenceImageItem } from '../media/ReferenceImagePicker.vue'
 
 const runtimeAvailable = useRuntimeAvailability()
+const requireRuntime = useRuntimeGate()
 
 const props = defineProps<{ kind: ReferenceActionKind; originalPrompt: string }>()
 const emit = defineEmits<{
@@ -106,6 +107,11 @@ onBeforeUnmount(() => { active = false })
 async function generate() {
   const selected = selection.value
   if (!selected || preparing.value || busy.value) return
+  if (!await requireRuntime({
+    feature: 'Extract prompt from reference image',
+    action: 'ai',
+    slotId: resolveNimiSlotId(models.effectiveImageRecognitionModel.value, 'text'),
+  })) return
   busy.value = true
   emit('busy', true)
   error.value = ''

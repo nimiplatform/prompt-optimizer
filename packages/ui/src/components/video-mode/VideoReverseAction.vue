@@ -231,7 +231,7 @@
 </template>
 
 <script setup lang="ts">
-import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
+import { resolveNimiSlotId, useRuntimeAvailability, useRuntimeGate } from '../../composables/system/useRuntimeAvailability'
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import { defaultWindow, useEventListener } from '@vueuse/core'
 import { NAlert, NButton, NInput, NRadioButton, NRadioGroup, NSlider, NSpace, NSpin, NText } from 'naive-ui'
@@ -265,6 +265,7 @@ import ReferenceActionButton from '../media/ReferenceActionButton.vue'
 import ReferenceModelSwitch from '../media/ReferenceModelSwitch.vue'
 
 const runtimeAvailable = useRuntimeAvailability()
+const requireRuntime = useRuntimeGate()
 
 type ReverseAnalysisMode = 'native' | 'frames'
 type ReverseBusyStage = 'downloading' | 'analyzing' | 'trimming' | 'sampling'
@@ -732,6 +733,17 @@ async function generate() {
     error.value = t('video.reverse.invalidFile')
     return
   }
+  const preferredSlot = resolveNimiSlotId(
+    effectiveAnalysisMode.value === 'frames'
+      ? models.effectiveImageRecognitionModel?.value
+      : models.effectiveVideoUnderstandingModel?.value,
+    'text',
+  )
+  if (!await requireRuntime({
+    feature: 'Derive prompt from video',
+    action: 'ai',
+    slotId: preferredSlot,
+  })) return
   const at = revision
   const mode = effectiveAnalysisMode.value
   const clip = activeClipRange.value

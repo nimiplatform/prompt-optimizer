@@ -14,7 +14,7 @@ locales:
     display_name: Prompt Optimizer 提示词优化器
     summary: 把想法写成提示词，比较不同版本和模型的回答。在图像和视频工作区生成作品，把值得复用的提示词存入收藏。
 surface_tone: auto
-access_mode: auth-required
+access_mode: guest-preview
 app_access:
   - runtime.consume
 ai_slots:

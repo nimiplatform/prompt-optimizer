@@ -8,6 +8,7 @@ interface PreparedTestBatch<TId> {
 interface WorkspaceTestBatchOptions<TId> {
   isRunning: () => boolean
   getIds: () => readonly TId[]
+  beforeValidate?: (ids: readonly TId[]) => boolean | Promise<boolean>
   validate: (id: TId) => unknown
   prepare: (ids: readonly TId[]) => PreparedTestBatch<TId>
 }
@@ -24,6 +25,11 @@ export function useWorkspaceTestBatch<TId>(options: WorkspaceTestBatchOptions<TI
     if (options.isRunning()) return
 
     const ids = options.getIds()
+    if (options.beforeValidate) {
+      const allowed = options.beforeValidate(ids)
+      if (allowed !== true && !await allowed) return
+    }
+
     for (const id of ids) {
       if (!options.validate(id)) return
     }

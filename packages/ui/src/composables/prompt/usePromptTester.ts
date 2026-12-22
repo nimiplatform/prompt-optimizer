@@ -9,6 +9,7 @@ import type { AppServices } from '../../types/services'
 import type { ConversationMessage } from '../../types/variable'
 import type { VariableManagerHooks } from './useVariableManager'
 import { runTasksWithExecutionMode } from '../../utils/runTasksSequentially'
+import { resolveNimiSlotId, useRuntimeGate } from '../system/useRuntimeAvailability'
 import {
   COMPARE_BASELINE_VARIANT_ID,
   COMPARE_CANDIDATE_VARIANT_ID,
@@ -41,6 +42,7 @@ export function usePromptTester(
 ) {
   const toast = useToast()
   const { t } = useI18n()
+  const requireRuntime = useRuntimeGate()
 
   // 创建一个 reactive 状态对象
   const state = reactive({
@@ -67,6 +69,12 @@ export function usePromptTester(
         toast.error(t('toast.error.serviceInit'))
         return
       }
+
+      if (!await requireRuntime({
+        feature: 'Test prompt',
+        action: 'ai',
+        slotId: resolveNimiSlotId(selectedTestModel.value, 'text'),
+      })) return
 
       if (!selectedTestModel.value) {
         toast.error(t('test.error.noModel'))

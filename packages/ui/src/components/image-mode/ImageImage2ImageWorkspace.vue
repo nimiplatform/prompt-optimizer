@@ -278,7 +278,7 @@
                                         isOptimizing ||
                                         !originalPrompt.trim() ||
                                         !inputImageB64 ||
-                                        !selectedTextModelKey ||
+                                        (!selectedTextModelKey && !isNimiMode) ||
                                         !selectedTemplate
                                     "
                                 >
@@ -613,7 +613,7 @@
 </template>
 
 <script setup lang="ts">
-import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
+import { resolveNimiSlotId, useRuntimeAvailability, useRuntimeGate } from '../../composables/system/useRuntimeAvailability'
 import OptimizationControls from '../OptimizationControls.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import TestVariantConfig from '../TestVariantConfig.vue'
@@ -712,6 +712,7 @@ import {
     getImageModelSelectionConfigId,
     type ContextMode,
     type ImageModelConfig,
+    isPromptOptimizerNimi,
     type Image2ImageRequest,
     type ImageResult,
     type ImageResultItem,
@@ -725,6 +726,8 @@ import {
 import { v4 as uuidv4 } from 'uuid'
 
 const runtimeAvailable = useRuntimeAvailability()
+const requireRuntime = useRuntimeGate()
+const isNimiMode = isPromptOptimizerNimi()
 
 // 国际化
 const { t } = useI18n();
@@ -919,6 +922,9 @@ const activeEvaluationDisableReason = computed(() => '')
 const handleAnalyzePrompt = async () => {
     const prompt = originalPrompt.value.trim()
     if (!prompt || isAnalyzing.value) return
+
+    const runtimeAllowed = evaluation.ensureRuntime('prompt-only')
+    if (runtimeAllowed !== true && !await runtimeAllowed) return
 
     isAnalyzing.value = true
     try {
@@ -1474,6 +1480,11 @@ const runVariant = async (
     },
 ): Promise<boolean> => {
     if (variantRunning[id]) return false
+    if (!opts?.silentSuccess && !await requireRuntime({
+        feature: 'Generate image',
+        action: 'ai',
+        slotId: resolveNimiSlotId(variantModelKeyModels[id].value, 'image'),
+    })) return false
 
     const request = getVariantRequest(id)
     if (!request) return false
@@ -1534,6 +1545,13 @@ const runVariant = async (
 const runAllVariants = useWorkspaceTestBatch({
   isRunning: () => isAnyVariantRunning.value,
   getIds: () => activeVariantIds.value,
+  beforeValidate: async (ids) => {
+    const slots = new Set(ids.map((id) => resolveNimiSlotId(variantModelKeyModels[id].value, 'image')))
+    for (const slotId of slots) {
+      if (!await requireRuntime({ feature: 'Compare generated images', action: 'ai', slotId })) return false
+    }
+    return true
+  },
   validate: getVariantRequest,
   prepare: () => {
     return {
@@ -1905,6 +1923,11 @@ const handleOptimizePrompt = async () => {
         toast.error(t('toast.error.noOptimizeTemplate'))
         return
     }
+    if (!await requireRuntime({
+        feature: 'Optimize image prompt',
+        action: 'ai',
+        slotId: resolveNimiSlotId(selectedTextModelKey.value, 'text'),
+    })) return
     if (!selectedTextModelKey.value) {
         toast.error(t('toast.error.noOptimizeModel'))
         return
@@ -1966,6 +1989,11 @@ const handleIteratePrompt = async (payload: {
         console.error('[ImageImage2ImageWorkspace] Missing iterate dependencies')
         return
     }
+    if (!await requireRuntime({
+        feature: 'Iterate image prompt',
+        action: 'ai',
+        slotId: resolveNimiSlotId(selectedTextModelKey.value, 'text'),
+    })) return
 
     isIterating.value = true
     const previousOptimizedPrompt = optimizedPrompt.value

@@ -13,6 +13,7 @@ import { useToast } from '../ui/useToast'
 import { useI18n } from 'vue-i18n'
 import { getI18nErrorMessage } from '../../utils/error'
 import { useFunctionModelManager } from '../model/useFunctionModelManager'
+import { resolveNimiSlotId, useRuntimeGate } from '../system/useRuntimeAvailability'
 import {
   getCompareJudgements,
   getCompareMode,
@@ -157,6 +158,7 @@ export interface UseEvaluationReturn {
   getResultLevel: (variantId: string) => ScoreLevel | null
   isEvaluatingResult: (variantId: string) => boolean
   hasResultEvaluation: (variantId: string) => boolean
+  ensureRuntime: (type?: EvaluationType) => boolean | Promise<boolean>
 }
 
 function createInitialSingleState(): SingleEvaluationState {
@@ -187,6 +189,7 @@ export function useEvaluation(
     locale: Ref<string>
   }
   const functionModelManager = useFunctionModelManager(services)
+  const requireRuntime = useRuntimeGate()
   const isPanelVisible = ref(false)
 
   const state = reactive<TypedEvaluationState>({
@@ -297,10 +300,22 @@ export function useEvaluation(
 
   const activeRequests = new WeakMap<SingleEvaluationState, symbol>()
 
+  const ensureRuntime = (type: EvaluationType = 'prompt-only'): boolean | Promise<boolean> => {
+    const preferredSlot = resolveNimiSlotId(
+      functionModelManager.evaluationModel.value || options.evaluationModelKey?.value,
+      'text',
+    )
+    return requireRuntime({
+      feature: type === 'compare' ? 'Compare evaluation' : 'Evaluate prompt',
+      action: 'ai',
+      slotId: preferredSlot,
+    })
+  }
+
   const executeEvaluation = async (
     type: EvaluationType,
     request: EvaluationRequest,
-    options: { variantId?: string; openPanel?: boolean } = {}
+    evalOptions: { variantId?: string; openPanel?: boolean } = {}
   ): Promise<void> => {
     const evaluationService = services.value?.evaluationService
     if (!evaluationService) {
@@ -308,7 +323,10 @@ export function useEvaluation(
       return
     }
 
-    const targetState = getTargetState(type, options.variantId)
+    const runtimeAllowed = ensureRuntime(type)
+    if (runtimeAllowed !== true && !await runtimeAllowed) return
+
+    const targetState = getTargetState(type, evalOptions.variantId)
     if (!targetState) return
 
     const requestId = Symbol('evaluation')
@@ -323,10 +341,10 @@ export function useEvaluation(
     const stream = beginOutputStream(outputRecord)
     targetState.outputRecord = outputRecord
 
-    if (options.openPanel !== false) {
+    if (evalOptions.openPanel !== false) {
       state.activeDetail = {
         type,
-        variantId: options.variantId,
+        variantId: evalOptions.variantId,
       }
       isPanelVisible.value = true
     }
@@ -556,5 +574,6 @@ export function useEvaluation(
     getResultLevel,
     isEvaluatingResult,
     hasResultEvaluation,
+    ensureRuntime,
   }
 }

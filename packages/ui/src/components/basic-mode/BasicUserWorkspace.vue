@@ -490,7 +490,7 @@
 </template>
 
 <script setup lang="ts">
-import { useRuntimeAvailability } from '../../composables/system/useRuntimeAvailability'
+import { resolveNimiSlotId, useRuntimeAvailability, useRuntimeGate } from '../../composables/system/useRuntimeAvailability'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import { ChevronDown as UiChevronDown, ChevronUp as UiChevronUp, Play as UiPlay } from '@lucide/vue'
 import TestSourcePreview from '../common/TestSourcePreview.vue'
@@ -583,6 +583,7 @@ import type { PersistedCompareSnapshotRoles } from '../../types/evaluation'
 import { useWorkspaceTestBatch } from '../../composables/workspaces/useWorkspaceTestBatch'
 
 const runtimeAvailable = useRuntimeAvailability()
+const requireRuntime = useRuntimeGate()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -950,6 +951,12 @@ const runVariant = async (
     return false
   }
 
+  if (!opts?.allowParallel && !await requireRuntime({
+    feature: 'Test user prompt',
+    action: 'ai',
+    slotId: resolveNimiSlotId(variantModelKeyModels[id].value, 'text'),
+  })) return false
+
   const input = getVariantTestInput(id)
   if (!input) return false
   if (isCompact.value && !opts?.allowParallel) testConfigExpanded.value = false
@@ -1024,6 +1031,13 @@ const runVariant = async (
 const runAllVariants = useWorkspaceTestBatch({
   isRunning: () => isAnyVariantRunning.value,
   getIds: () => activeVariantIds.value,
+  beforeValidate: async (ids) => {
+    const slots = new Set(ids.map((id) => resolveNimiSlotId(variantModelKeyModels[id].value, 'text')))
+    for (const slotId of slots) {
+      if (!await requireRuntime({ feature: 'Compare user prompt versions', action: 'ai', slotId })) return false
+    }
+    return true
+  },
   validate: getVariantTestInput,
   prepare: () => {
     if (isCompact.value) testConfigExpanded.value = false
@@ -1075,6 +1089,9 @@ const handleAnalyze = async () => {
   if (!logic.prompt.value?.trim()) return
   if (logic.isOptimizing.value) return
   if (analyzing.value) return
+
+  const runtimeAllowed = evaluation.ensureRuntime('prompt-only')
+  if (runtimeAllowed !== true && !await runtimeAllowed) return
 
   analyzing.value = true
   try {

@@ -7,6 +7,7 @@ import type { AppServices } from '../../types/services'
 import type { ConversationMessage } from '../../types/variable'
 import type { VariableManagerHooks } from './useVariableManager'
 import { runTasksWithExecutionMode } from '../../utils/runTasksSequentially'
+import { resolveNimiSlotId, useRuntimeGate } from '../system/useRuntimeAvailability'
 import {
   COMPARE_BASELINE_VARIANT_ID,
   COMPARE_CANDIDATE_VARIANT_ID,
@@ -68,6 +69,7 @@ export function useContextUserTester(
 ): UseContextUserTester {
   const toast = useToast()
   const { t } = useI18n()
+  const requireRuntime = useRuntimeGate()
 
   type InternalTesterState = UseContextUserTester & {
     testPromptWithType: (
@@ -93,6 +95,12 @@ export function useContextUserTester(
         toast.error(t('toast.error.serviceInit'))
         return
       }
+
+      if (!await requireRuntime({
+        feature: 'Test variable prompt',
+        action: 'ai',
+        slotId: resolveNimiSlotId(selectedTestModel.value, 'text'),
+      })) return
 
       if (!selectedTestModel.value) {
         toast.error(t('test.error.noModel'))
