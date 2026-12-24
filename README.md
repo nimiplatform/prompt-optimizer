@@ -1,3 +1,9 @@
+> **Independent Nimi adaptation** of [linshenkx/prompt-optimizer](https://github.com/linshenkx/prompt-optimizer)
+>
+> Nimi maintains this unofficial fork. No upstream endorsement is implied. [Report issues with this version to Nimi](https://github.com/nimiplatform/prompt-optimizer/issues).
+>
+> Upstream maintainers are welcome to take over the integration. We honor requests to remove it even when the license allows continued use. [Adaptation policy](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 # Prompt Optimizer 🚀
 
 This Nimi fork is based on [linshenkx/prompt-optimizer](https://github.com/linshenkx/prompt-optimizer/tree/36879f09fa63af8b9df52d02a10ba125bcd919e4), revision `36879f0` (2.18.0). For this edition, start with [Prompt Optimizer for Nimi](NIMI_APP.md). The upstream setup and deployment guide follows below.

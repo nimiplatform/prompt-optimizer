@@ -1,3 +1,9 @@
+> **Nimi 独立适配版** · 原项目 [linshenkx/prompt-optimizer](https://github.com/linshenkx/prompt-optimizer)
+>
+> 本分支由 Nimi 维护，并非原项目官方发行，也不代表原项目方背书。[向 Nimi 反馈本版问题](https://github.com/nimiplatform/prompt-optimizer/issues)。
+>
+> 欢迎原项目方接续维护。即使许可允许继续使用，我们也会按原项目方的意愿撤下适配版。[开源适配原则](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.zh-CN.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 # Prompt Optimizer (提示词优化器) 🚀
 
 此 Nimi 分支基于 [linshenkx/prompt-optimizer](https://github.com/linshenkx/prompt-optimizer/tree/36879f09fa63af8b9df52d02a10ba125bcd919e4) 的 `36879f0`（2.18.0）。此版本的使用方式见 [Nimi 版介绍](NIMI_APP.zh-CN.md)。下文保留上游项目的安装和部署说明。
